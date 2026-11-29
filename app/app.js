@@ -7612,7 +7612,7 @@ async function waitForCheckout() {
 function primeIntro() {
   if (state.introEl) return;
   const v = document.createElement('video');
-  v.src = 'img/intro.mp4?v=20261111'; v.preload = 'auto'; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+  v.src = 'img/intro.mp4?v=20261129'; v.preload = 'auto'; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
   v.muted = false;
   const p = v.play();
   if (p) p.then(() => { v.dataset.sound = '1'; if (v.dataset.shown !== '1') { v.pause(); v.currentTime = 0; } }, () => {});
@@ -7629,7 +7629,7 @@ function showIntro() {
   const primed = state.introEl; state.introEl = null;
   if (primed) primed.dataset.shown = '1';
   const v = primed || document.createElement('video');
-  if (!primed) { v.src = 'img/intro.mp4?v=20261111'; v.preload = 'auto'; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); }
+  if (!primed) { v.src = 'img/intro.mp4?v=20261129'; v.preload = 'auto'; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); }
   v.setAttribute('aria-hidden', 'true');
   wrap.prepend(v);
   document.body.appendChild(wrap);
@@ -7646,7 +7646,7 @@ function showIntro() {
   const onKey = (e) => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(); } };
   // 動画が始まらない（電波が弱い・再生を止められた）ときは待たせない
   const stall = setTimeout(() => { if (v.currentTime < 0.05) close(); }, 6000);
-  const cap = setTimeout(close, 13000);
+  const cap = setTimeout(close, 14000);
   v.addEventListener('ended', close);
   v.addEventListener('error', close);
   // ふつうは音なしで流す（音なしなら、どの端末でも自動で再生できる）。
