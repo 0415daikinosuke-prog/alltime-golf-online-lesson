@@ -538,7 +538,7 @@ function meetingWhen(iso, min = 20) {
   const d = new Date(iso);
   return `<b class="when">${d.getMonth() + 1}/${d.getDate()}<small>（${WEEK[d.getDay()]}）</small><em>${hhmm(d)}〜${hhmm(d.getTime() + min * 60000)}</em></b>`;
 }
-// 時刻（18:55）と、面談の時間帯（11/27（金）18:55〜19:15）。お客様が終わりの時刻も分かるように、面談は必ず「〜終わり」まで出す
+// 時刻（18:55）と、ミーティングの時間帯（11/27（金）18:55〜19:15）。お客様が終わりの時刻も分かるように、ミーティングは必ず「〜終わり」まで出す
 const hhmm = (t) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const meetRange = (m) => `${fmtShort(m.scheduled_at)}〜${hhmm(new Date(m.scheduled_at).getTime() + (m.duration_min || 20) * 60000)}`;
 const monthStart = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).toISOString(); };
@@ -627,7 +627,7 @@ function themeOfMonth(p, rmNow) {
   const manual = p.theme && (set === undefined || (set && String(set).slice(0, 7) === today().slice(0, 7)));
   return manual ? p.theme : (rmNow?.theme || '');
 }
-// ---------- 権利（動画・面談の回数）----------
+// ---------- 権利（動画・ミーティングの回数）----------
 // 毎月プランごとの回数が付与され、付与された月の翌月末まで使える（1か月だけ持ち越し）。使うときは期限が近いものから
 const planCredits = (planId) => (planOf(planId)?.credits ? (state.quotas?.[planId] || planOf(planId).credits) : null);
 const hasMeetingPlan = (planId) => (planCredits(planId)?.meeting || 0) > 0;
@@ -659,20 +659,20 @@ function creditDetails(rows, { admin = false } = {}) {
   const t = today();
   const live = rows.filter((c) => !c.used_at && c.expires_on >= t);
   const past = rows.filter((c) => c.used_at || c.expires_on < t).sort((a, b) => ((a.used_at || a.expires_on) < (b.used_at || b.expires_on) ? 1 : -1)).slice(0, 12);
-  const kindLabel = (k) => (k === 'video' ? '動画' : '面談');
+  const kindLabel = (k) => (k === 'video' ? '動画' : 'ミーティング');
   const line = (c) => {
     const state = c.used_at ? `<span class="pill">使用 ${fmtDate(c.used_at)}</span>` : c.expires_on < t ? '<span class="pill mute">期限切れ</span>' : `<span class="pill ok">${fmtDate(c.expires_on)}まで</span>`;
     return `<li><span class="cr-kind ${c.kind}">${kindLabel(c.kind)}</span><span class="grow">${esc(CREDIT_SOURCE[c.source] || '')}${c.note ? `<small>${esc(c.note)}</small>` : ''}</span>${state}
       ${admin && !c.used_at && c.expires_on >= t ? `<button type="button" class="link inline" data-action="credit-delete" data-id="${c.id}">取り消す</button>` : ''}</li>`;
   };
-  return `<details class="credit-list"${admin ? ' open' : ''}><summary>回数の明細を見る（${live.length}回 使えます）</summary>
+  return `<details class="credit-list"${admin ? ' open' : ''}><summary>回数の明細を見る（${['video', 'meeting'].map((k) => `${kindLabel(k)} ${live.filter((c) => c.kind === k).length}回`).join('・')} 使えます）</summary>
     <ul>${live.map(line).join('')}</ul>${past.length ? `<p class="muted small" style="margin:8px 0 4px">最近使った・期限切れ</p><ul>${past.map(line).join('')}</ul>` : ''}</details>`;
 }
 const CREDIT_SOURCE = { monthly: '毎月の付与', first_free: '初回無料', purchase: '追加（都度購入など）', manual: '手動', gift: '🎁 無料プレゼント' };
 const GIFT_REASONS = [['こちらのミスのお詫び', 'お詫び'], ['特典・キャンペーン', '特典'], ['その他', 'その他']];
 const lineBtn = (label) => `<a class="btn btn-block btn-line" href="${esc(CONTACT.lineUrl)}" target="_blank" rel="noopener">${label}</a>`;
-// 面談の予約ボタン：予約は hacomono（LINE から開く予約ページと同じ画面）で行う
-const bookBtn = ({ note = true, label = '面談を予約する' } = {}) => `<div class="book-box"><a class="btn btn-block btn-gold book-go" href="${BOOK_ON ? '#/book' : esc(MEETING_URL)}"${BOOK_ON ? '' : ' target="_blank" rel="noopener"'}>${icon('calendar')}${esc(label)}</a>
+// ミーティングの予約ボタン：予約は hacomono（LINE から開く予約ページと同じ画面）で行う
+const bookBtn = ({ note = true, label = 'ミーティングを予約する' } = {}) => `<div class="book-box"><a class="btn btn-block btn-gold book-go" href="${BOOK_ON ? '#/book' : esc(MEETING_URL)}"${BOOK_ON ? '' : ' target="_blank" rel="noopener"'}>${icon('calendar')}${esc(label)}</a>
   ${note ? '<p class="muted small book-note">予約はhacomono（LINEの予約と同じ画面）で行います。日時の変更も同じ画面からできます。</p>' : ''}</div>`;
 
 function getRoute() {
@@ -743,8 +743,10 @@ function nav(items, active) {
 const memberNav = (active) => nav([['home', 'home', 'ホーム', 0, 'home'], ['submit', 'video', '撮影・提出', 0, 'video'], ['history', 'book', 'レッスン', state.unread, 'lesson'], ['drills', 'target', 'ドリル', state.drillUnread, 'drill'], ['menu', 'grid', 'メニュー', (state.celebrateUnread || 0) + (state.ccUnread || 0), 'menu']], active);
 // 契約前の会員（プランを選ぶ前）のメニュー
 const guestNav = (active) => nav([['plans', 'card', 'プラン', 0, 'menu'], ['help', 'help', 'はじめての方へ', 0, 'help'], ['account', 'user', 'アカウント', 0, 'menu']], active);
+// 契約中の会員には会員用の下メニュー、未契約・期限切れの人にはプラン・はじめての方へ・アカウントの下メニューを出す
+const myNav = (active) => (isActive(state.profile) ? memberNav(active) : guestNav('account'));
 const newBadge = (l) => (l.read_at ? '' : '<span class="new-badge">NEW</span>');
-const adminNav = (active) => nav([['admin/dashboard', 'gauge', 'やること', state.adminTodo, 'home'], ['admin/inbox', 'inbox', '提出動画', state.adminPending, 'video'], ['admin/meetings', 'calendar', '面談', state.adminMeetingTodo, 'meeting'], ['admin/concierge', 'chat', 'コンシェルジュ', state.adminCcWait, 'meeting'], ['admin/members', 'users', '会員一覧', 0, 'member'], ['admin/drills', 'target', 'ドリル集', 0, 'drill'], ['admin/stats', 'chart', '統計', 0, 'score'], ['account', 'user', 'アカウント', 0, 'menu']], active);
+const adminNav = (active) => nav([['admin/dashboard', 'gauge', 'やること', state.adminTodo, 'home'], ['admin/inbox', 'inbox', '提出動画', state.adminPending, 'video'], ['admin/meetings', 'calendar', 'ミーティング', state.adminMeetingTodo, 'meeting'], ['admin/concierge', 'chat', 'コンシェルジュ', state.adminCcWait, 'meeting'], ['admin/members', 'users', '会員一覧', 0, 'member'], ['admin/drills', 'target', 'ドリル集', 0, 'drill'], ['admin/stats', 'chart', '統計', 0, 'score'], ['account', 'user', 'アカウント', 0, 'menu']], active);
 
 async function must(promise) {
   const { data, error } = await promise;
@@ -803,7 +805,7 @@ function authShell(inner) {
 const LAST_EMAIL_KEY = 'atg-last-email';
 const rememberEmail = () => { const e = state.session?.user?.email; if (e) local.set(LAST_EMAIL_KEY, e); };
 
-// 撮影画面の「オンラインレッスン」から来たとき：ログイン済みならボタン1つでマイページへ
+// 撮影画面の「オンラインレッスン」から来たとき：ログイン済みならボタン1つでホームへ
 function viewContinue() {
   const p = state.profile;
   const email = state.session?.user?.email || '';
@@ -853,13 +855,14 @@ const landingSource = () => {
   return meta ? { source: String(meta).slice(0, 40), ts: null } : null;
 };
 // 新規登録の画面の上に出す、オンラインレッスンの案内（YouTubeなどから直接来た人が、何のサービスか分かるように）
-const signupIntro = () => `<div class="signup-intro">
-  <b class="si-title">オルタイムゴルフのオンラインレッスン</b>
-  <ul class="si-points"><li>PGAプロが、スイング動画の添削とZoomのミーティングで上達をサポートします</li><li>ミーティングは毎時55分から20分（例：18:55〜19:15）</li><li>月額のプランは、はじめてのミーティングが無料です</li></ul>
+// 入力欄がすぐ見えるように、ふだんはたたんでおく（タップで開く）
+const signupIntro = () => `<details class="signup-intro">
+  <summary><b class="si-title">オンラインレッスンとは？</b><small>内容・料金を見る</small></summary>
+  <ul class="si-points"><li>コーチが、スイング動画の添削とZoomのミーティングで上達をサポートします</li><li>ミーティングは毎時55分から20分（例：18:55〜19:15）</li><li>月額のプランは、初回カウンセリングが無料です</li></ul>
   <div class="si-plans">${PLANS.filter((pl) => !pl.hidden).map((pl) => `<div><span>${esc(pl.name)}</span><b>${esc(pl.price)}</b></div>`).join('')}</div>
   <p class="small muted" style="margin:6px 0 0">登録は無料です。登録のあと、プランを選んでお申し込みいただけます（お支払いは hacomono の画面で行います）。</p>
   <a class="si-more" href="../">レッスンの内容・コーチ・料金をくわしく見る<span aria-hidden="true">›</span></a>
-</div>`;
+</details>`;
 // ログイン・登録・パスワードのエラーを、わかりやすい日本語にする（Supabase の英語のエラーをそのまま出さない）
 function authErrorJa(e) {
   const code = e?.code || ''; const msg = String(e?.message || ''); const status = e?.status || 0;
@@ -916,7 +919,7 @@ function viewAuth() {
   };
   const heading = { login: '会員ログイン', signup: '新規会員登録', reset: 'パスワードの再設定' }[t];
   return authShell(`
-    ${t === 'reset' ? '' : `<a class="auth-shoot" href="${SWINGFRAME_URL}"><span class="ico" aria-hidden="true">●</span>
+    ${t === 'reset' ? '' : `<a class="auth-shoot${t === 'signup' ? ' compact' : ''}" href="${SWINGFRAME_URL}"><span class="ico" aria-hidden="true">●</span>
       <span><b>スイングを撮影する</b><small>無料・登録不要。SwingFrame でスイングを撮って見返せます</small></span><i aria-hidden="true">›</i></a>
     <div class="seg" role="tablist">
       <button type="button" role="tab" aria-selected="${t === 'login'}" data-action="auth-tab" data-tab="login" class="${t === 'login' ? 'active' : ''}">ログイン</button>
@@ -1051,7 +1054,7 @@ function expiredBox(p) {
   const monthly = pl && !/一括/.test(pl.payment || '');
   return `<section class="card plan-expired">
     <b>ご利用期限（${esc(fmtDate(p.access_until))}）が過ぎています</b>
-    <p class="small">いまは、動画の提出・オンライン面談の予約・ドリルなどが使えません。続けるときは、hacomono でお手続きをしてください。お手続きが確認でき次第、また使えるようになります（これまでの記録はそのまま残っています）。</p>
+    <p class="small">いまは、動画の提出・オンラインミーティングの予約・ドリルなどが使えません。続けるときは、hacomono でお手続きをしてください。お手続きが確認でき次第、また使えるようになります（これまでの記録はそのまま残っています）。</p>
     ${pl ? `<a class="btn btn-block btn-gold" href="${esc(planUrl(pl.id))}" target="_blank" rel="noopener" data-plan-apply="${esc(pl.id)}">${esc(pl.name)}を続ける（hacomono）</a>` : ''}
     <p class="small muted" style="margin:8px 0 0">別のプランに変えるときは、下の「プランを選ぶ」から選んでください。</p>
     ${monthly ? '<p class="small muted" style="margin:6px 0 0">hacomono で月額のお支払いが続いているのにこの表示が出ている場合は、お手数ですがコンシェルジュサポートからご連絡ください。</p>' : ''}
@@ -1087,15 +1090,15 @@ function viewPlans() {
       <ol class="pf-steps">
         <li><b>プランを選んで申し込む</b><span>このページでプランを選んで「申し込む」を押します。お支払いは hacomono（LINEの予約と同じ画面）で行います。</span></li>
         <li><b>ご利用開始のご連絡</b><span>お支払いを確認できたら、スタッフがアプリを使える状態にします（目安：${esc(ACTIVATION_ETA)}）。</span></li>
-        <li><b>はじめてのオンラインミーティング</b><span>Zoomで20分。担当のPGAプロが今の悩みと目標を聞いて、目標と上達の計画を決めます（月額のプランは無料）。</span></li>
-        <li><b>毎月のレッスン</b><span>スイング動画を送ると、プロが線を引いて解説します。ミーティングで進み具合を確かめ、計画に沿ってドリルが届きます。</span></li>
+        <li><b>初回カウンセリング</b><span>Zoomで20分。担当のコーチが今の悩みと目標を聞いて、目標と上達の計画を決めます（月額のプランは無料）。</span></li>
+        <li><b>毎月の動画の添削</b><span>スイング動画を送ると、コーチが線を引いて解説します。ミーティングで進み具合を確かめ、計画に沿ってドリルが届きます。</span></li>
       </ol>
       <p class="small muted" style="margin:6px 0 0">ミーティングは毎時55分から20分（例：18:55〜19:15）。使わなかった回数は、翌月末まで持ち越せます。</p>
     </section>
     <section class="card plans-compare"><h2>プランのくらべ</h2>
       ${subs.length ? `<h3 class="pc-h">サブスクシステム <small>月額制個別指導プログラム・中級者〜上級者向け</small></h3>${cmpTable(subs)}` : ''}
       ${lumps.length ? `<h3 class="pc-h">UCANシステム <small>期間選択型上達プログラム・初心者〜初級者向け</small></h3>${cmpTable(lumps)}` : ''}
-      <p class="small muted" style="margin:6px 0 0">月額のプランは、はじめてのオンラインミーティングが無料です。追加は、ミーティング1回6,000円・動画の添削1回5,500円（どちらのシステムでも追加できます）。料金はすべて税込です。</p>
+      <p class="small muted" style="margin:6px 0 0">月額のプランは、初回カウンセリングが無料です。追加は、ミーティング1回6,000円・動画の添削1回5,500円（どちらのシステムでも追加できます）。料金はすべて税込です。</p>
     </section>
     <h2 class="plans-h">プランを選ぶ</h2>
     <div class="plan-cards">
@@ -1127,16 +1130,16 @@ const emptyBox = (ic, text, href = '', btn = '') => `<div class="empty empty-ill
 // 一度でも中の項目を開いた人は、ホームのいつもの位置（下のほう）に戻す。端末に覚えられないときは上に出したまま
 const FS_SEEN_KEY = 'atg-firststeps-seen';
 const firstStepsSeen = () => local.get(FS_SEEN_KEY) === '1';
-// はじめての面談の予約画面をアプリから開いたか（hacomono での予約はアプリからは分からないため、開いたことで代わりにする）
+// 初回カウンセリングの予約画面をアプリから開いたか（hacomono での予約はアプリからは分からないため、開いたことで代わりにする）
 const firstBookOpened = () => !!state.profile && local.get(`atg-first-book:${state.profile.id}`) === '1';
 function firstSteps({ firstMeetDone, subCount, latest, readCount, practiced }) {
   if (local.get('atg-firststeps-hide')) return '';
   const p = state.profile;
   const steps = [
-    ['はじめての面談（無料）を予約する', !!firstMeetDone, MEETING_URL],
+    ['初回カウンセリング（無料）を予約する', !!firstMeetDone, MEETING_URL],
     ['使い方ガイドを見る', true, '#/guide'],
     ['Myクラブを登録する', !!(p.clubs || []).length, '#/account/clubs'],
-    ['はじめての動画を送る', subCount > 0, '#/submit'],
+    ['はじめての撮影・提出', subCount > 0, '#/submit'],
     ['届いたレッスンを見る', readCount > 0 || !!latest?.read_at, latest ? `#/lesson/${latest.id}` : ''],
     ['練習をチェックする', practiced, latest?.practice ? `#/lesson/${latest.id}` : '#/drills'],
     ['ホーム画面に追加する', isStandalone() || !!local.get('atg-install-dismissed'), '#/install'],
@@ -1173,32 +1176,32 @@ function nextAction({ latest, rmNow, practicedToday, cr, pending, tasks, done, n
     return href ? `<a class="next-action cat-${cat}" href="${esc(href)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${body}<span class="na-btn">${btn} <i aria-hidden="true">›</i></span></a>`
       : `<div class="next-action cat-${cat}">${body}</div>`;
   };
-  // 面談の10分前から終わるまでは、何よりも先に「面談に参加する」を大きく出す
+  // ミーティングの5分前から終わるまでは、何よりも先に「ミーティングに参加する」を大きく出す
   if (nextMeet && meetingLive(nextMeet)) return joinNow(nextMeet);
   if (state.handoff) return card('📹', 'SwingFrame で撮った動画を送りましょう', 'このままコーチに送れます', '#/submit/swingframe', '送る', 'video');
-  // はじめての面談（無料）がまだ：まずはプロと目標・ロードマップを決める
-  if (!firstMeetDone) return card('🗓', 'はじめての面談（無料）を予約しましょう', 'Zoomで担当のPGAプロと話して、目標とロードマップを決めます', MEETING_URL, '予約する', 'meeting', true).replace('<a class="next-action', '<a data-first-book class="next-action');
+  // 初回カウンセリング（無料）がまだ：まずはコーチと目標・ロードマップを決める
+  if (!firstMeetDone) return card('🗓', '初回カウンセリング（無料）を予約しましょう', 'Zoomで担当のコーチと話して、目標とロードマップを決めます', MEETING_URL, '予約する', 'meeting', true).replace('<a class="next-action', '<a data-first-book class="next-action');
   if (latest && !latest.read_at) return card('✉', '新しいレッスンが届いています', `「${esc(latest.title)}」`, `#/lesson/${latest.id}`, '見る', 'lesson');
   if (rmNow && !rmNow.seen_at) return card('🎯', '今月のドリルが公開されました', esc(rmNow.theme || rmNow.drills?.title || ''), '#/drills', '見る', 'drill');
   if (meetSoon) return preTodo
-    ? card('📝', `面談は ${esc(fmtShort(meetAt))} からです`, '事前アンケート（3分）に答えておくと、面談がスムーズです', `#/meeting-pre/${nextMeet.id}`, '答える', 'meeting')
-    : card('◷', `面談は ${esc(fmtShort(meetAt))} からです`, '聞きたいことをメモしておくとスムーズです', '', '', 'meeting');
+    ? card('📝', `ミーティングは ${esc(fmtShort(meetAt))} からです`, '事前アンケート（3分）に答えておくと、ミーティングがスムーズです', `#/meeting-pre/${nextMeet.id}`, '答える', 'meeting')
+    : card('◷', `ミーティングは ${esc(fmtShort(meetAt))} からです`, '聞きたいことをメモしておくとスムーズです', '', '', 'meeting');
   if (soon.length) {
-    // 何の回数か（動画・面談）を分けて伝える。動画が残っていれば撮影へ、面談だけなら予約の画面へ
+    // 何の回数か（動画・ミーティング）を分けて伝える。動画が残っていれば撮影へ、ミーティングだけなら予約の画面へ
     const sv = soon.filter((c) => c.kind === 'video'); const sm = soon.filter((c) => c.kind === 'meeting');
-    const kinds = [sv.length && `動画を送れる回数 ${sv.length}回`, sm.length && `面談の回数 ${sm.length}回`].filter(Boolean).join('・');
+    const kinds = [sv.length && `動画を送れる回数 ${sv.length}回`, sm.length && `ミーティングの回数 ${sm.length}回`].filter(Boolean).join('・');
     return sv.length
       ? card('⏳', `期限が近い回数があります（${kinds}）`, `${expiryText(soon)}。期限を過ぎると使えなくなります`, SWINGFRAME_URL, '撮影する', 'video')
-      : card('⏳', `期限が近い回数があります（${kinds}）`, `${expiryText(soon)}。期限を過ぎると使えなくなります`, MEETING_URL, '面談を予約する', 'meeting', true);
+      : card('⏳', `期限が近い回数があります（${kinds}）`, `${expiryText(soon)}。期限を過ぎると使えなくなります`, MEETING_URL, 'ミーティングを予約する', 'meeting', true);
   }
-  if (preTodo && new Date(nextMeet.scheduled_at).getTime() - Date.now() < 8 * DAY) return card('📝', `${esc(meetRange(nextMeet))} の面談の事前アンケート`, '3分ほどで終わります。前日までにお答えください', `#/meeting-pre/${nextMeet.id}`, '答える', 'meeting');
+  if (preTodo && new Date(nextMeet.scheduled_at).getTime() - Date.now() < 8 * DAY) return card('📝', `${esc(meetRange(nextMeet))} のミーティングの事前アンケート`, '3分ほどで終わります。前日までにお答えください', `#/meeting-pre/${nextMeet.id}`, '答える', 'meeting');
   if (cr && left > 0 && !pending.length) return card('●', `動画をあと ${left} 回 送れます`, rmNow ? 'ドリルに取り組んだスイングを撮って、コーチに見てもらいましょう' : '撮影して、そのままコーチに送れます', SWINGFRAME_URL, '撮影する', 'video');
   if (rmNow && !practicedToday) return card('✓', '今日の練習を記録しましょう', `今月のドリル：${esc(rmNow.drills?.title || rmNow.theme || '')}`, '#/drills', '記録する', 'drill');
   if (tasks.length && done < tasks.length) return card('☐', `コーチからの課題があと ${tasks.length - done} 件あります`, '下の「今月の練習」で、終わったらタップしてチェック', '', '', 'lesson');
   return card('⛳', 'ラウンドしたらスコアを記録しましょう', 'ベスト・平均が自動で計算されます', '#/scores', '記録する', 'score');
 }
 
-// 会員の次の面談（会員に見せる列だけを読む。スタッフ用のメモは読まない）
+// 会員の次のミーティング（会員に見せる列だけを読む。スタッフ用のメモは読まない）
 // 事前アンケートの列がまだないデータベースでは、参加リンクだけで読み直す
 const NEXT_MEET_COLS = 'id, scheduled_at, duration_min, status, join_url, join_info';
 async function loadNextMeeting(memberId) {
@@ -1207,16 +1210,16 @@ async function loadNextMeeting(memberId) {
     .then((r) => (r.error ? undefined : r.data?.[0] || null), () => undefined);
   let m = await q(`${NEXT_MEET_COLS}, pre_at`);
   if (m === undefined) m = await q(NEXT_MEET_COLS);
-  // 終わった面談（終了時刻を過ぎたもの）は「次の面談」にしない
+  // 終わったミーティング（終了時刻を過ぎたもの）は「次のミーティング」にしない
   if (m && Date.now() > meetEnd(m) + 30 * 60000) m = null;
   return m ?? null;
 }
-// 面談の10分前・終わった時刻になったら、ホームを開いたままでも「面談に参加する」を出し入れする
+// ミーティングの5分前・終わった時刻になったら、ホームを開いたままでも「ミーティングに参加する」を出し入れする
 let joinTimer;
 function scheduleJoinRefresh(m) {
   clearTimeout(joinTimer);
   if (!m) return;
-  const start = new Date(m.scheduled_at).getTime() - 10 * 60000;
+  const start = new Date(m.scheduled_at).getTime() - JOIN_BEFORE_MIN * 60000;
   const next = [start, meetEnd(m) + 1000].find((t) => t > Date.now());
   if (!next || next - Date.now() > 3 * 3600000) return;
   joinTimer = setTimeout(() => {
@@ -1261,12 +1264,12 @@ async function viewMemberHome() {
     // 自分のメモのいちばん新しい1件（ホームのメモ欄。データベースの設定前は欄ごと出さない）
     sb.from('member_memos').select('id, body, created_at').eq('member_id', p.id).order('created_at', { ascending: false }).limit(1)
       .then((r) => (r.error ? null : r.data?.[0] || false), () => null),
-    // 次の面談の参加リンク・案内（データベースの設定前は出さない）
+    // 次のミーティングの参加リンク・案内（データベースの設定前は出さない）
     loadNextMeeting(p.id),
-    // 面談の記録があるか（予定・済み）。はじめての面談の案内に使う
+    // ミーティングの記録があるか（予定・済み）。初回カウンセリングの案内に使う
     headCount(sb.from('meetings').select('id', { count: 'exact', head: true }).eq('member_id', p.id).in('status', ['scheduled', 'done'])),
   ]);
-  // はじめての面談：記録がある、またはアプリから予約画面を開いたことがあれば「予約した」とみなす
+  // 初回カウンセリング：記録がある、またはアプリから予約画面を開いたことがあれば「予約した」とみなす
   const firstMeetDone = meetCount > 0 || firstBookOpened();
   const practiceLogs = myPractice.length;
   const lastMeeting = myMeetings[0];
@@ -1286,14 +1289,14 @@ async function viewMemberHome() {
   const done = tasks.filter((t) => t.done).length;
   const plan = planOf(p.plan);
   const cr = planCredits(p.plan) ? creditSummary(creditRows) : null;
-  // 面談が回数に含まれないプラン（12か月上達プログラム）：面談はオプション
+  // ミーティングが回数に含まれないプラン（12か月上達プログラム）：ミーティングはオプション
   const optMeeting = planCredits(p.plan)?.meeting === 0;
   const hasNext = p.next_meeting_at && new Date(p.next_meeting_at).getTime() > Date.now() - 2 * 3600000;
   scheduleJoinRefresh(nextMeet);
   // はじめの一歩：まだ一度も開いていない人には、スマホでも見えるようにホームの上のほうに出す
   const fsHtml = firstSteps({ firstMeetDone, subCount, latest, readCount, practiced: checkedLessons > 0 || practiceLogs > 0 || done > 0 || !!(latest?.practice_done || []).length });
   const fsTop = fsHtml && !firstStepsSeen();
-  return header('マイページ') + `<div class="content wide"><div class="cols">
+  return header('ホーム') + `<div class="content wide"><div class="cols">
   <div class="col-main">
     <div class="blk" style="--o:1">
     <div class="hero hero-home">
@@ -1361,24 +1364,24 @@ async function viewMemberHome() {
     <div class="card cat-meeting card-cat">
       <div class="support">
         ${cr ? `<div><span class="label">動画（残り）</span><b>${cr.video.length}<small>回</small></b></div>
-        ${optMeeting ? '' : `<div><span class="label">面談（残り）</span><b>${cr.meeting.length}<small>回</small></b></div>`}`
+        ${optMeeting ? '' : `<div><span class="label">ミーティング（残り）</span><b>${cr.meeting.length}<small>回</small></b></div>`}`
           : `<div><span class="label">動画提出</span><b>${monthSubs.length}<small>本</small></b></div>
         <div><span class="label">解説動画</span><b>${monthLessons.length}<small>本</small></b></div>`}
-        ${optMeeting && !hasNext ? '<div class="sup-opt"><span class="label">オンライン面談</span><b class="none">オプション（1回6,000円）</b></div>'
-          : `<div><span class="label">次回の面談</span>${hasNext ? meetingWhen(p.next_meeting_at) : '<b class="none">未定</b>'}</div>`}
+        ${optMeeting && !hasNext ? '<div class="sup-opt"><span class="label">オンラインミーティング</span><b class="none">オプション（1回6,000円）</b></div>'
+          : `<div><span class="label">次回のミーティング</span>${hasNext ? meetingWhen(p.next_meeting_at) : '<b class="none">未定</b>'}</div>`}
       </div>
       ${nextMeet && (nextMeet.join_url || nextMeet.join_info || 'pre_at' in nextMeet) ? joinBox(nextMeet) : ''}
-      ${lastMeeting ? `<details class="last-meeting"><summary>前回の面談（${fmtShort(lastMeeting.scheduled_at)}）のまとめ</summary><p class="pre">${esc(lastMeeting.summary)}</p>
-        <a class="lm-all" href="#/meetings">これまでの面談のまとめを見る ›</a></details>` : ''}
-      ${optMeeting && !hasNext ? '<p class="small sup-opt-note">12か月上達プログラムのオンライン面談は、オプション（1回6,000円・Zoomで20分）です。初回の面談は無料です。</p>' : ''}
+      ${lastMeeting ? `<details class="last-meeting"><summary>前回のミーティング（${fmtShort(lastMeeting.scheduled_at)}）のまとめ</summary><p class="pre">${esc(lastMeeting.summary)}</p>
+        <a class="lm-all" href="#/meetings">これまでのミーティングのまとめを見る ›</a></details>` : ''}
+      ${optMeeting && !hasNext ? '<p class="small sup-opt-note">12か月上達プログラムのオンラインミーティングは、オプション（1回6,000円・Zoomで20分）です。初回カウンセリングは無料です。</p>' : ''}
       <div class="meeting-book">${bookBtn()}</div>
       <a class="cc-entry" href="#/concierge"><span class="cc-ic">${icon('chat')}</span><span class="grow"><b>コンシェルジュサポート</b><small>アプリ・お支払い・ご契約のご質問</small></span>${state.ccUnread ? `<em class="mt-badge">${state.ccUnread}</em>` : ''}<i aria-hidden="true">›</i></a>
       <details class="support-more"><summary>回数・有効期限・予約のしかた</summary>
         ${cr && cr.live.length ? `<p class="small credit-exp">有効期限：${expiryText(cr.live)}（期限が近いものから使われます）</p>` : ''}
         ${exemptN ? `<p class="small quota-free-note">回数外の動画 ${exemptN}本（コーチ側で戻した分）は数えていません。</p>` : ''}
-        ${plan?.credits ? `<p class="muted small">毎月1日に、動画${plan.credits.video}回${plan.credits.meeting ? `・オンライン面談${plan.credits.meeting}回` : ''}の回数が付与されます。使わなかった分は翌月まで持ち越せます（付与された月の翌月末まで有効）${p.plan === 'YOUCAN' ? '。12か月目の分は13か月目の月末まで使えます' : ''}。</p>` : ''}
-        <p class="muted small">面談のご予約は、上の「面談を予約する」から（LINEの予約と同じhacomonoの画面です）。オンライン面談はZoomで20分、毎時55分に始まります（例：18:55〜19:15）。終わりの時刻もご確認ください。日時が決まると「次回の面談」に表示されます。</p>
-        <p class="muted small">回数を使い切ったときは追加できます（面談1回6,000円・動画添削1回5,500円）。ご希望は<a href="#/concierge">コンシェルジュサポート</a>へ。</p>
+        ${plan?.credits ? `<p class="muted small">毎月1日に、動画${plan.credits.video}回${plan.credits.meeting ? `・オンラインミーティング${plan.credits.meeting}回` : ''}の回数が付与されます。使わなかった分は翌月まで持ち越せます（付与された月の翌月末まで有効）${p.plan === 'YOUCAN' ? '。12か月目の分は13か月目の月末まで使えます' : ''}。</p>` : ''}
+        <p class="muted small">ミーティングのご予約は、上の「ミーティングを予約する」から（LINEの予約と同じhacomonoの画面です）。オンラインミーティングはZoomで20分、毎時55分に始まります（例：18:55〜19:15）。終わりの時刻もご確認ください。日時が決まると「次回のミーティング」に表示されます。</p>
+        <p class="muted small">回数を使い切ったときは追加できます（ミーティング1回6,000円・動画添削1回5,500円）。ご希望は<a href="#/concierge">コンシェルジュサポート</a>へ。</p>
         <p class="small">${zoomHelpLink()}</p>
       </details>
     </div>
@@ -1392,7 +1395,7 @@ async function viewMemberHome() {
         ${practiceProgress(latest)}
         <span class="go">レッスンを見る <i aria-hidden="true">›</i></span></a>`
       : subs.length ? emptyBox('⏳', 'コーチが動画を確認しています。<br>レッスンが届くとメールでお知らせします。')
-        : emptyBox('🎬', 'まだレッスンはありません。<br>スイング動画を送ると、コーチから解説が届きます。', '#/submit', 'スイング動画を送る')}
+        : emptyBox('🎬', 'まだレッスンはありません。<br>「撮影・提出」からスイング動画を送ると、コーチから解説が届きます。', '#/submit', 'スイング動画を送る')}
     ${subs.length ? `<div class="notice">確認待ちの動画が ${subs.length} 件あります。コーチからのレッスンをお待ちください。
         <a href="#/submission/${subs[0].id}">間違えて送った場合はこちら</a></div>` : ''}
     </div>
@@ -1564,7 +1567,7 @@ function submitWizard(myClubs) {
     <section class="wiz-step" data-step="1">
       <p class="wiz-lead">コーチに送るスイング動画を選んでください。</p>
       ${h ? `<button type="button" class="wiz-big" data-action="wiz-use-handoff"><span class="wb-ic">📹</span>
-          <span><b>SwingFrame で撮った動画を送る</b><small>${new Date(h.ts).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}・${formatBytes(h.blob.size)}</small></span></button>
+          <span><b>SwingFrame で撮った動画を提出する</b><small>${new Date(h.ts).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}・${formatBytes(h.blob.size)}</small></span></button>
         <video class="swing-video wiz-handoff-preview" controls playsinline muted src="${URL.createObjectURL(h.blob)}"></video>
         <button type="button" class="link" data-action="handoff-clear">この動画は使わない</button>` : ''}
       <input id="video" name="video" type="file" accept="video/*" class="visually-hidden">
@@ -1659,7 +1662,7 @@ async function viewSubmit() {
       ${cr.video.length ? `<p class="small credit-exp">${expiryText(cr.video)}（期限が近いものから使います）</p>` : ''}
       ${creditDetails(rows)}</div>` : '';
   if (cr && !cr.video.length) {
-    return header('スイング動画を送る') + `<div class="content">${usage}
+    return header('撮影・提出') + `<div class="content">${usage}
       <div class="card limit">
         <b>動画を送れる回数が残っていません</b>
         <p>次は<b>${nextMonthFirst()}</b>に、動画${pc.video}回分が付与されます（毎月1日）。それより前に送りたい場合は、追加でお送りいただけます。</p>
@@ -1670,13 +1673,13 @@ async function viewSubmit() {
       </div>
     </div>` + memberNav('submit');
   }
-  return header('スイング動画を送る') + `<div class="content">
+  return header('撮影・提出') + `<div class="content">
     <p class="page-lead">撮影したスイング動画をコーチに送るページです。送ると、コーチが解説（レッスン）を作って返します。</p>
     ${usage}
     <a class="shoot-cta" href="${SWINGFRAME_URL}"><span class="ico" aria-hidden="true">●</span>
       <span><b>SwingFrame で撮影する</b><small>ガイドに合わせて撮影。撮ったあと再生画面の「⛳ コーチへ」を押すと、そのままここに届きます</small></span><i aria-hidden="true">›</i></a>
     <div class="notice">正面または後方から、全身とクラブが入るように撮影してください。<a href="#/guide">撮り方ガイドを見る</a><br>送った動画は<b>${RETENTION_LABEL}</b>保存され、その後自動で削除されます。<b>お気に入り（3つまで）</b>にした動画は消えずに残せます。</div>
-    <button type="button" class="btn-block btn-gold send-start" data-action="wiz-open">${icon('video')} 動画を送る</button>
+    <button type="button" class="btn-block btn-gold send-start" data-action="wiz-open">${icon('video')} 撮影・提出をはじめる</button>
     ${submitWizard(myClubs)}
   </div>` + memberNav('submit');
 }
@@ -1774,7 +1777,7 @@ async function viewHistory() {
       ${[['', 'すべて'], ...clubs.map((c) => [c, c])].map(([v, label]) => `<button type="button" data-action="history-filter" data-club="${esc(v)}" class="${filter === v ? 'on' : ''}" aria-pressed="${filter === v}">${esc(label)}</button>`).join('')}
     </div>` : ''}
     ${list ? `<div class="history-list">${list}</div>` : (filter ? '<div class="empty">このクラブの動画はまだありません</div>' : emptyBox('🎬', 'まだ履歴はありません。<br>送った動画と、届いたレッスンがここにたまっていきます。'))}
-    ${items.length ? '' : '<a class="btn btn-block btn-gold" href="#/submit">スイング動画を送る</a>'}
+    ${items.length ? '' : '<a class="btn btn-block btn-gold" href="#/submit">撮影・提出へ</a>'}
   </div>` + memberNav('history');
 }
 
@@ -1821,7 +1824,7 @@ async function viewNotices() {
     <p class="page-lead">運営からのお知らせ（アップデート・お詫びなど）です。</p>
     ${mine.length ? mine.map((a) => `<details class="card ann-past"><summary><span>${annTag(a.kind)} <b>${esc(a.title)}</b></span><span class="muted small">${fmtDate(a.created_at)}</span></summary>
       ${a.body ? `<div class="ann-body">${richText(a.body)}</div>` : ''}${ans.get(a.id) ? `<p class="small muted">あなたの回答：${esc(ans.get(a.id))}</p>` : ''}</details>`).join('') : emptyBox('📣', 'お知らせはまだありません。')}
-  </div>` + memberNav('menu');
+  </div>` + myNav('menu');
 }
 async function viewAnnounceAdmin() {
   const [list, reads, people] = await Promise.all([
@@ -1891,7 +1894,7 @@ async function viewMemo() {
         <textarea name="body" rows="4" maxlength="2000" required aria-label="メモを直す">${esc(n.body)}</textarea>
         <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn-sm btn-sub" data-action="memo-edit" data-id="${n.id}">やめる</button><button class="btn-sm" type="submit">保存する</button></div>
       </form></div>`).join('')}` : '<p class="muted small center">まだメモはありません。</p>'}`}
-  </div>` + memberNav('menu');
+  </div>` + myNav('menu');
 }
 
 // ---------- 不具合・ご要望（会員 → スタッフ） ----------
@@ -1915,7 +1918,7 @@ async function viewFeedback() {
       <div class="between"><span><span class="pill">${FB_KIND[f.kind] || ''}</span> <span class="muted small">${fmtDate(f.created_at)}</span></span>${f.status === 'done' ? '<span class="pill ok">対応しました</span>' : '<span class="pill mute">確認中</span>'}</div>
       <p class="pre small">${esc(f.body)}</p>${f.status === 'open' ? `<div class="fb-cancel"><button type="button" class="link" data-action="feedback-cancel" data-id="${f.id}">送った内容を取り消す</button></div>` : ''}${f.reply ? `<div class="fb-reply"><b>スタッフより</b><p class="pre">${esc(f.reply)}</p></div>` : ''}</div>`).join('')}` : ''}`}
     <p class="muted small">アプリの使い方などで、すぐにお返事が必要なときは<a href="#/concierge">コンシェルジュサポート</a>からどうぞ。</p>
-  </div>` + memberNav('menu');
+  </div>` + myNav('menu');
 }
 async function viewFeedbackAdmin() {
   const res = await sb.from('feedback').select('*, profiles(name)').order('created_at', { ascending: false }).limit(200).then((r) => r, (e) => ({ error: e }));
@@ -2127,7 +2130,7 @@ async function viewSubmission(id) {
           <p class="muted small">コーチが確認する前なら取り消せます。削除されると、使った回数が1回戻ります。</p></div>`}
     <div class="section-title"><div><div class="eyebrow">Coach</div><h2>この動画への解説</h2></div></div>
     ${lessons.length ? lessons.map(lessonCard).join('')
-      : '<div class="pair-wait"><span class="dot" aria-hidden="true"></span>コーチが確認中です。解説が届くと、ここと「履歴」に表示され、メールでもお知らせします。</div>'}
+      : '<div class="pair-wait"><span class="dot" aria-hidden="true"></span>コーチが確認中です。解説が届くと、ここと「レッスン」に表示され、メールでもお知らせします。</div>'}
   </div>` + memberNav('history');
 }
 
@@ -2158,19 +2161,19 @@ function viewAccount() {
       <div class="list-item"><span>プラン</span><b>${esc(planLabel(p.plan) || '—')}</b></div>
       ${p.cancel_at ? `<div class="list-item"><span>解約済み・利用期限</span><b>${fmtDate(p.cancel_at)}</b></div>`
         : p.current_period_end ? `<div class="list-item"><span>${p.subscription_status === 'canceled' ? '利用期限' : '次回更新日'}</span><b>${fmtDate(p.current_period_end)}</b></div>` : ''}
-      ${p.access_until ? `<div class="list-item"><span>利用期限</span><b>${fmtDate(p.access_until)}</b></div>` : ''}
+      ${p.access_until && /一括/.test(planOf(p.plan)?.payment || '') ? `<div class="list-item"><span>受講期限</span><b>${fmtDate(p.access_until)}</b></div>` : ''}
       ${p.stripe_customer_id ? `<button class="btn-block" data-action="portal">契約・お支払い（プラン変更・解約）</button>
         <p class="muted small" style="margin:8px 0 0">${p.cancel_at ? '解約の取り消しも、上のボタンからできます。' : '解約はいつでもこのボタンから、ご自身で手続きできます。解約しても、お支払い済みの期間の終わりまでご利用いただけます。'}</p>`
         : isActive(p) ? `<p class="muted small" style="margin:10px 0 0">ご契約内容の変更・解約は、<a href="#/concierge">コンシェルジュサポート</a>（アプリ内の連絡）またはお電話（${esc(CONTACT.telDisplay)}・${esc(CONTACT.hours)}）で承ります。</p>`
         : '<a class="btn btn-block" href="#/plans">プランを選ぶ</a>'}
     </div>`}
-    ${admin ? '' : '<a class="beginner-card survey-card" href="#/survey"><span class="bc-ic" aria-hidden="true">📝</span><span><b>かんたんアンケート</b><small>30秒ほどで終わります。回答の確認・変更もこちらからできます</small></span><i aria-hidden="true">›</i></a>'}
+    ${admin || !isActive(p) ? '' : '<a class="beginner-card survey-card" href="#/survey"><span class="bc-ic" aria-hidden="true">📝</span><span><b>かんたんアンケート</b><small>30秒ほどで終わります。回答の確認・変更もこちらからできます</small></span><i aria-hidden="true">›</i></a>'}
     ${admin ? '' : (() => {
       const mine = p.clubs || [];
       const custom = mine.filter((c) => !CLUB_PRESETS.includes(c));
       return `<form class="card form" data-form="clubs" id="clubs">
         <div class="between"><b>Myクラブセッティング</b><span class="muted small">${mine.length ? `${mine.length}本登録中` : '未登録'}</span></div>
-        <p class="muted small" style="margin:6px 0 0">お使いのクラブを選んで保存すると、動画を送るときにこのクラブから選べるようになります。</p>
+        <p class="muted small" style="margin:6px 0 0">お使いのクラブを選んで保存すると、撮影・提出のときにこのクラブから選べるようになります。</p>
         <div class="club-grid" id="club-grid">${CLUB_PRESETS.map((c) => clubChip(c, mine.includes(c))).join('')}${custom.map((c) => clubChip(c, true)).join('')}</div>
         <label for="club-custom">リストにないクラブを追加</label>
         <div class="row"><input id="club-custom" class="grow" maxlength="20" placeholder="例：ユーティリティ 22°、52° ウェッジ">
@@ -2182,7 +2185,7 @@ function viewAccount() {
     ${admin ? '' : `<form class="card form" data-form="notify">
       <b>お知らせメール</b>
       <label class="switch"><input type="checkbox" name="email_notify"${p.email_notify !== false ? ' checked' : ''}>
-        <span>レッスン（動画の解説）が届いたとき・オンライン面談の前日に、メールでお知らせする</span></label>
+        <span>レッスン（動画の解説）が届いたとき・オンラインミーティングの前日に、メールでお知らせする</span></label>
       <button class="btn-block btn-sub" type="submit">保存</button>
     </form>`}
     <div class="card">
@@ -2203,9 +2206,9 @@ function viewAccount() {
     </form>
     </details>
     <button class="btn-block btn-danger acc-logout" data-action="logout">ログアウト</button>
-    ${admin ? '' : `<details class="acc-fold"><summary>その他<small>使い方ガイド・ホーム画面に追加・アカウントの削除</small></summary>
+    ${admin ? '' : `<details class="acc-fold"><summary>その他<small>${isActive(p) ? '使い方ガイド・' : ''}ホーム画面に追加・アカウントの削除</small></summary>
     <div class="card links">
-      <a class="list-item" href="#/guide"><span>使い方ガイド（動画の撮り方・送り方）</span><span aria-hidden="true">›</span></a>
+      ${isActive(p) ? '<a class="list-item" href="#/guide"><span>使い方ガイド（動画の撮り方・送り方）</span><span aria-hidden="true">›</span></a>' : ''}
       <a class="list-item" href="#/install"><span>ホーム画面に追加する方法</span><span aria-hidden="true">›</span></a>
     </div>
     <div class="card account-delete">
@@ -2434,7 +2437,8 @@ function practiceBlock(r, days, log) {
     <div class="between"><b class="small">練習した日 <span class="pl-count">${done.size}</span>日</b>
       <button type="button" class="btn-sm btn-sub" data-action="practice-cal">📅 カレンダー</button></div>
     <div class="pl-days" aria-label="練習した日">${days.map((d) => `<i class="${done.has(d) ? 'on' : ''}${d === t ? ' today' : ''}${d > t ? ' future' : ''}" data-day="${d}" title="${fmtMD(d)}"></i>`).join('')}</div>
-    <p class="muted small" style="margin:6px 0 0">${did ? '今日は練習済みです。' : ''}練習した日は、<a href="#/home">ホームのドリル欄</a>から記録できます。</p>
+    ${days.includes(t) ? `<button type="button" class="btn-block ${did ? 'btn-sub' : 'btn-gold'} pl-today" data-action="practice-today" data-item="${r.id}" aria-pressed="${did}">${did ? '✓ 今日は練習済み' : '✓ 今日練習した'}</button>
+    <p class="muted small" style="margin:6px 0 0">練習した日は、ここかホームのドリル欄から記録できます（もう一度押すと取り消せます）。</p>` : ''}
   </div>`;
 }
 function reflectionForm(r, body) {
@@ -2539,15 +2543,15 @@ function viewGuide() {
   const first = !state.profile.onboarded_at;
   return header('使い方ガイド', first ? '' : 'menu') + `<div class="content guide">
     ${first ? `<div class="hero"><div class="eyebrow">Welcome</div><h1>${esc(state.profile.name || '')}さん、ようこそ。</h1>
-      <p style="margin:0">ご利用いただけるようになりました。レッスンの受け方を4つのステップでご紹介します。<br>まずは<b>はじめての面談（無料）</b>を予約しましょう。</p></div>` : ''}
+      <p style="margin:0">ご利用いただけるようになりました。レッスンの受け方を4つのステップでご紹介します。<br>まずは<b>初回カウンセリング（無料）</b>を予約しましょう。</p></div>` : ''}
     <section class="card guide-step">
       <div class="step-no"><span>STEP</span>1</div>
-      <h2>はじめての面談を予約する <small>Zoom（ビデオ通話アプリ）で、担当のPGAプロと話します。はじめての面談は無料です</small></h2>
+      <h2>初回カウンセリングを予約する <small>Zoom（ビデオ通話アプリ）で、担当のコーチと話します。初回カウンセリングは無料です</small></h2>
       <ol>
-        <li>下のボタンか、マイページの「<b>面談を予約する</b>」から予約します（LINEの予約と同じhacomonoの画面が開きます）</li>
-        <li>はじめての面談では、今の悩みと目標を聞いて、<b>3・6・12か月の目標とロードマップ</b>を一緒に決めます</li>
-        <li>面談は毎時55分に始まります（例：18:55〜19:15）。日時が決まると、マイページの「次回の面談」に、終わりの時刻まで表示されます</li>
-        <li>面談の10分前になると、マイページのいちばん上に「<b>▶ 面談に参加する</b>」が出ます。2回目からも同じ流れで、面談のまとめはメニューの「面談のまとめ」で見返せます</li>
+        <li>下のボタンか、ホームの「<b>ミーティングを予約する</b>」から予約します（LINEの予約と同じhacomonoの画面が開きます）</li>
+        <li>初回カウンセリングでは、今の悩みと目標を聞いて、<b>3・6・12か月の目標とロードマップ</b>を一緒に決めます</li>
+        <li>ミーティングは毎時55分に始まります（例：18:55〜19:15）。日時が決まると、ホームの「次回のミーティング」に、終わりの時刻まで表示されます</li>
+        <li>ミーティングの5分前になると、ホームのいちばん上に「<b>▶ ミーティングに参加する</b>」が出ます。2回目からも同じ流れで、ミーティングのまとめはメニューの「ミーティングのまとめ」で見返せます</li>
       </ol>
       ${bookBtn()}
       <p class="small" style="margin:8px 0 0">${zoomHelpLink()}</p>
@@ -2570,24 +2574,24 @@ function viewGuide() {
     </section>
     <section class="card guide-step">
       <div class="step-no"><span>STEP</span>3</div>
-      <h2>動画を送る</h2>
+      <h2>撮影・提出</h2>
       <ol>
         <li>下のメニューの「<b>撮影・提出</b>」を開く</li>
-        <li>SwingFrame から届いた動画を確認する（カメラロールの動画を送るときは「<b>動画を選ぶ</b>」から選ぶ）</li>
+        <li>SwingFrame から届いた動画を確認する（カメラロールの動画を提出するときは「<b>動画を選ぶ</b>」から選ぶ）</li>
         <li>クラブ・撮影方向・お悩みを入力して「<b>動画を送信する</b>」</li>
       </ol>
-      <p class="muted small" style="margin:0">送れる本数はプラン・コースによって決まっています（残りの回数はマイページで確認できます）。送った動画は3か月間、履歴から見返せます。残しておきたい動画は、送った動画の画面で「☆ お気に入り」にすると消えません（3つまで）。</p>
+      <p class="muted small" style="margin:0">送れる本数はプラン・コースによって決まっています（残りの回数はホームで確認できます）。送った動画は3か月間、履歴から見返せます。残しておきたい動画は、送った動画の画面で「☆ お気に入り」にすると消えません（3つまで）。</p>
     </section>
     <section class="card guide-step">
       <div class="step-no"><span>STEP</span>4</div>
       <h2>レッスンを見て練習する</h2>
       <ol>
-        <li>コーチからレッスンが届くと、<b>メールでお知らせ</b>が届き、「履歴」に <span class="new-badge">NEW</span> が付きます</li>
+        <li>コーチからレッスンが届くと、<b>メールでお知らせ</b>が届き、「レッスン」に <span class="new-badge">NEW</span> が付きます</li>
         <li>解説動画とフィードバックを確認し、「次回までの練習」は練習したらタップして<b>チェック</b>しましょう</li>
         <li>ロードマップのドリルが公開されると、ホームに「<b>今月のドリル</b>」が表示されます。練習した日は「<b>✓ 今日練習した</b>」を押して記録します</li>
       </ol>
     </section>
-    <button class="btn-block btn-gold" data-action="finish-guide">${first ? 'はじめる' : 'マイページへ'}</button>
+    <button class="btn-block btn-gold" data-action="finish-guide">${first ? 'はじめる' : 'ホームへ'}</button>
   </div>` + (first ? '' : memberNav('menu'));
 }
 
@@ -2607,8 +2611,8 @@ function viewHelp(tab) {
     <div class="card help-ask"><b>分からないことがあれば</b>
       <ul class="help-ask-list">
         <li><b>アプリ・お支払い・ご契約のこと</b>${isActive(p) && p.role !== 'admin' ? '<a href="#/concierge">コンシェルジュサポート ›</a>' : `<span>LINEまたはお電話（${esc(CONTACT.telDisplay)}）</span>`}</li>
-        <li><b>面談の予約・変更</b><a href="${esc(MEETING_URL)}" target="_blank" rel="noopener">hacomono（LINEの予約と同じ画面） ›</a></li>
-        <li><b>スイングのご質問</b><span>動画を送るときの「質問」欄に書いてください。動画を見ながらお答えします</span></li>
+        <li><b>ミーティングの予約・変更</b><a href="${esc(MEETING_URL)}" target="_blank" rel="noopener">hacomono（LINEの予約と同じ画面） ›</a></li>
+        <li><b>スイングのご質問</b><span>撮影・提出の「質問」欄に書いてください。動画を見ながらお答えします</span></li>
       </ul>${isActive(p) && p.role !== 'admin' ? '' : lineBtn('LINEで質問する')}</div>
   </div>` + (p.role === 'admin' ? adminNav('') : isActive(p) ? memberNav('menu') : guestNav('help'));
 }
@@ -2665,11 +2669,11 @@ function viewMenu() {
     ])}
     ${group('レッスンを受ける', [
       tile('video', 'video', '撮影する', 'スイングを撮影（SwingFrame）。撮るだけでもOK', SWINGFRAME_URL),
-      tile('video', 'inbox', '動画を送る', '撮った動画をコーチに送る', '#/submit'),
+      tile('video', 'inbox', '撮影・提出', '撮った動画をコーチに送る', '#/submit'),
       tile('lesson', 'book', 'レッスン', '届いたレッスンと、送った動画の一覧', '#/history', state.unread),
       tile('drill', 'target', 'ドリル', '毎月のドリルと1年間の練習計画', '#/drills', state.drillUnread),
-      tile('meeting', 'calendar', '面談を予約する', 'Zoomでコーチと20分話す（予約はLINEの予約と同じhacomonoの画面）', MEETING_URL, 0, true),
-      tile('meeting', 'book', '面談のまとめ', 'これまでの面談で、コーチがまとめた内容', '#/meetings'),
+      tile('meeting', 'calendar', 'ミーティングを予約する', 'Zoomでコーチと20分話す（予約はLINEの予約と同じhacomonoの画面）', MEETING_URL, 0, true),
+      tile('meeting', 'book', 'ミーティングのまとめ', 'これまでのミーティングで、コーチがまとめた内容', '#/meetings'),
     ])}
     ${group('記録・お祝い', [
       mini('score', 'pen', 'メモ', '#/memo'),
@@ -2691,7 +2695,7 @@ function viewMenu() {
       tile('line', 'chat', 'LINEで問い合わせる', '店舗（オルタイムゴルフ）のことなど', CONTACT.lineUrl, 0, true),
       tile('menu', 'help', '不具合・ご要望を送る', 'アプリの不具合や「こうなったらいいな」をお知らせください', '#/feedback'),
     ])}
-    <p class="muted small menu-rule">ご連絡先の目安：アプリ・お支払い・ご契約 → コンシェルジュサポート ／ 面談の予約・変更 → 「面談を予約する」（hacomono）／ スイングのご質問 → 動画を送るときの質問欄</p>
+    <p class="muted small menu-rule">ご連絡先の目安：アプリ・お支払い・ご契約 → コンシェルジュサポート ／ ミーティングの予約・変更 → 「ミーティングを予約する」（hacomono）／ スイングのご質問 → 撮影・提出の質問欄</p>
     ${LEGAL_LINKS.replace('legal-links', 'legal-links in-app')}
   </div>` + memberNav('menu');
 }
@@ -2716,7 +2720,7 @@ async function viewCelebrations() {
 // ホーム画面に追加する方法
 function viewInstall() {
   const done = isStandalone();
-  return header('ホーム画面に追加', 'menu') + `<div class="content">
+  return header('ホーム画面に追加', isActive(state.profile) ? 'menu' : 'account') + `<div class="content">
     <div class="card"><p style="margin:0">ホーム画面に追加すると、アプリのようにアイコンをタップするだけで会員ページが開けます。</p></div>
     ${done ? '<div class="notice">すでにホーム画面から開いています。</div>' : ''}
     ${installPrompt ? '<button class="btn-block btn-gold" data-action="install-app">ホーム画面に追加する</button>' : ''}
@@ -2736,7 +2740,7 @@ function viewInstall() {
         <li>「<b>ホーム画面に追加</b>」または「<b>アプリをインストール</b>」をタップ</li>
       </ol>
     </section>
-  </div>` + memberNav('menu');
+  </div>` + myNav('menu');
 }
 
 // ---------- 画面：管理者 ----------
@@ -2749,9 +2753,9 @@ const daysAgo = (iso) => Math.floor((Date.now() - new Date(iso).getTime()) / DAY
 const isoDaysFrom = (n) => new Date(Date.now() + n * DAY).toISOString();
 const monthStartIso = () => monthStart();
 const MEETING_STATUS = { scheduled: ['予定', ''], done: ['完了', 'ok'], no_show: ['欠席', 'warn'], canceled: ['キャンセル', 'mute'] };
-// オンライン面談：1回20分、毎時55分に始める（例：18:55〜19:15）。1人のプロ・コーチは1時間の枠に1件まで（もう1枠は店舗のレッスン）
+// オンラインミーティング：1回20分、毎時55分に始める（例：18:55〜19:15）。1人のコーチは1時間の枠に1件まで（もう1枠は店舗のレッスン）
 const MEETING_MIN = 20;
-// 結果の入力待ち：始まる時刻＋面談の長さを過ぎても「予定」のまま（ダッシュボード・面談・メニューの件数で同じ決まり）
+// 結果の入力待ち：始まる時刻＋ミーティングの長さを過ぎても「予定」のまま（ダッシュボード・ミーティング・メニューの件数で同じ決まり）
 const isLateMeeting = (m, now = Date.now()) => m.status === 'scheduled' && new Date(m.scheduled_at).getTime() + (m.duration_min || MEETING_MIN) * 60000 < now;
 // 次の「:55」の枠（5分以上先）。日付と時刻（端末の時刻）を返す
 function nextMeetingSlot(from = Date.now()) {
@@ -2761,7 +2765,7 @@ function nextMeetingSlot(from = Date.now()) {
   d.setMinutes(55);
   return splitLocal(d.toISOString());
 }
-// 同じプロ・コーチの、同じ1時間の枠にある面談。:55 開始の面談は、次の時間の枠（例：18:55 → 19時台）として数える
+// 同じコーチの、同じ1時間の枠にあるミーティング。:55 開始のミーティングは、次の時間の枠（例：18:55 → 19時台）として数える
 const meetingHourKey = (iso) => { const d = new Date(new Date(iso).getTime() + 10 * 60000); return `${d.toDateString()} ${d.getHours()}`; };
 async function meetingClash(staffId, iso, exceptId = null) {
   if (!staffId) return [];
@@ -2772,13 +2776,13 @@ async function meetingClash(staffId, iso, exceptId = null) {
   return list.filter((m) => m.id !== exceptId && (meetingHourKey(m.scheduled_at) === meetingHourKey(iso)
     || Math.abs(new Date(m.scheduled_at).getTime() - t) < (m.duration_min || MEETING_MIN) * 60000));
 }
-// 二重予約の確認（同じプロ・コーチが同じ1時間に別の面談を持っているとき）。続けるなら true
+// 二重予約の確認（同じコーチが同じ1時間に別のミーティングを持っているとき）。続けるなら true
 async function confirmClash(staffId, iso, exceptId, staff) {
   const clash = await meetingClash(staffId, iso, exceptId);
   if (!clash.length) return true;
   return confirmDialog({
-    title: '同じ時間に別の面談があります',
-    body: `<p><b>${esc(staffName(staff, staffId))}</b>さんは、同じ1時間の枠に別の面談が入っています。オンライン面談は、1人のプロ・コーチにつき1時間に1件までです。</p>
+    title: '同じ時間に別のミーティングがあります',
+    body: `<p><b>${esc(staffName(staff, staffId))}</b>さんは、同じ1時間の枠に別のミーティングが入っています。オンラインミーティングは、1人のコーチにつき1時間に1件までです。</p>
       <ul class="small">${clash.map((m) => `<li>${meetRange(m)}（${m.duration_min || MEETING_MIN}分）${esc(m.profiles?.name || '')}さん</li>`).join('')}</ul>
       <p class="small">このまま登録しますか？（2人で対応するときなど）</p>`,
     ok: '登録する',
@@ -2789,7 +2793,7 @@ const meetingPill = (m) => {
   const [label, cls] = late ? ['結果未入力', 'warn'] : MEETING_STATUS[m.status] || ['—', ''];
   return `<span class="pill ${cls}">${label}</span>`;
 };
-// 面談の支払い方法（権利を使う／都度払い）
+// ミーティングの支払い方法（権利を使う／都度払い）
 const PAY_TYPE = { credit: ['権利', 'ok'], unpaid: ['都度払い・未払い', 'warn'], paid: ['都度払い・支払済', ''], free: ['無料', 'mute'] };
 const payPill = (m) => (PAY_TYPE[m.pay_type] ? `<span class="pill ${PAY_TYPE[m.pay_type][1]}">${PAY_TYPE[m.pay_type][0]}</span>` : '');
 // 管理画面のお知らせの種類
@@ -2837,21 +2841,21 @@ function claimButton(s) {
   if (s.claimed_by === state.profile.id) return `<button type="button" class="btn btn-sm btn-sub" data-action="sub-release" data-id="${s.id}">対応をやめる</button>`;
   return `<button type="button" class="btn btn-sm btn-sub" data-action="sub-claim" data-id="${s.id}" data-other="1">代わりに対応する</button>`;
 }
-// 「自分の担当だけ」の切り替え（やること・提出動画・面談の画面で共通）
+// 「自分の担当だけ」の切り替え（やること・提出動画・ミーティングの画面で共通）
 const mineOnly = () => local.get('atg-mine') === '1';
 const mineToggle = () => `<button type="button" class="btn btn-sm ${mineOnly() ? 'btn-gold' : 'btn-sub'}" data-action="mine-toggle" aria-pressed="${mineOnly()}">${mineOnly() ? '✓ ' : ''}自分の担当だけ表示</button>`;
 const staffOptions = (list, sel) => `<option value="">（未定）</option>${list.map((x) => `<option value="${x.id}"${x.id === sel ? ' selected' : ''}>${esc(x.name || 'スタッフ')}</option>`).join('')}`;
 const meetingStaffOn = () => sb.from('meetings').select('staff_id').limit(1).then((r) => !r.error, () => false);
-// 面談の参加リンク・案内（20261115000000_concierge.sql を実行すると使える）
+// ミーティングの参加リンク・案内（20261115000000_concierge.sql を実行すると使える）
 const meetingLinkOn = () => sb.from('meetings').select('join_url').limit(1).then((r) => !r.error, () => false);
-const MEET_URL_KEY = 'atg-meet-url'; // 前に使った参加リンク（プロ・コーチのZoomが未登録のときだけ、入力を省くのに使う）
-// プロ・コーチごとのZoomの部屋（20261123100000_staff_tools.sql を実行すると使える。スタッフだけが見られる）
+const MEET_URL_KEY = 'atg-meet-url'; // 前に使った参加リンク（コーチのZoomが未登録のときだけ、入力を省くのに使う）
+// コーチごとのZoomの部屋（20261123100000_staff_tools.sql を実行すると使える。スタッフだけが見られる）
 let staffZoomCache = null;
 async function staffZoom() {
   if (!staffZoomCache) staffZoomCache = await sb.from('staff_settings').select('staff_id, zoom_url, zoom_note').then((r) => (r.error ? null : new Map((r.data || []).map((x) => [x.staff_id, x]))), () => null);
   return staffZoomCache || new Map();
 }
-// 面談の登録・変更の画面で、プロ・コーチを選んだら、その人のZoomを参加リンクに入れる
+// ミーティングの登録・変更の画面で、コーチを選んだら、その人のZoomを参加リンクに入れる
 function fillZoomFromStaff(wrap, zoom, force = false) {
   const sel = wrap.querySelector('select[name="staff_id"]'); const url = wrap.querySelector('[name="join_url"]'); const info = wrap.querySelector('[name="join_info"]');
   if (!sel || !url) return;
@@ -2859,18 +2863,18 @@ function fillZoomFromStaff(wrap, zoom, force = false) {
   const hint = wrap.querySelector('[data-zoom-hint]');
   if (z?.zoom_url) {
     if (force || !url.value.trim() || url.dataset.auto === '1') { url.value = z.zoom_url; url.dataset.auto = '1'; if (info && (force || !info.value.trim() || info.dataset.auto === '1')) { info.value = z.zoom_note || ''; info.dataset.auto = '1'; } }
-    if (hint) hint.textContent = 'このプロ・コーチのZoomを入れました。';
+    if (hint) hint.textContent = 'このコーチのZoomを入れました。';
   } else {
-    // 前のプロ・コーチのZoomを自動で入れていたら、消しておく（別の人の部屋に案内しないように）
+    // 前のコーチのZoomを自動で入れていたら、消しておく（別の人の部屋に案内しないように）
     if (url.dataset.auto === '1') { url.value = ''; delete url.dataset.auto; if (info?.dataset.auto === '1') { info.value = ''; delete info.dataset.auto; } }
-    if (hint) hint.textContent = sel.value ? 'このプロ・コーチのZoomは未登録です（スタッフの「基本情報」で登録できます）。' : '';
+    if (hint) hint.textContent = sel.value ? 'このコーチのZoomは未登録です（スタッフの「基本情報」で登録できます）。' : '';
   }
 }
 const meetLinkFields = (url = '', info = '') => `<label>参加リンク <span class="muted">（Zoom・Google Meet などのURL。任意）</span></label>
   <input name="join_url" type="url" maxlength="500" inputmode="url" placeholder="https://zoom.us/j/..." value="${esc(url)}">
   <label>案内 <span class="muted">（ミーティングID・パスコード・ひとこと。任意）</span></label>
   <textarea name="join_info" rows="3" maxlength="1000" placeholder="ミーティングID：123 456 7890&#10;パスコード：abc123&#10;開始5分前から入れます">${esc(info)}</textarea>
-  <p class="muted small" style="margin:4px 0 0">会員のホームの「次回の面談」に「面談に参加する」ボタンと案内が出ます。<span data-zoom-hint></span></p>`;
+  <p class="muted small" style="margin:4px 0 0">会員のホームの「次回のミーティング」に「ミーティングに参加する」ボタンと案内が出ます。<span data-zoom-hint></span></p>`;
 function meetLinkRow(v) {
   let url = String(v.join_url || '').trim();
   if (url && !/^https?:\/\//i.test(url) && /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(url)) url = `https://${url}`; // 「zoom.us/j/…」のように https:// を省いたとき
@@ -2878,47 +2882,48 @@ function meetLinkRow(v) {
   if (url) local.set(MEET_URL_KEY, url);
   return { join_url: url || null, join_info: String(v.join_info || '').trim() };
 }
-// 会員のホームに出す「面談に参加する」
+// 会員のホームに出す「ミーティングに参加する」
 // 参加リンクは http(s) のものだけ使う（それ以外は出さない）
 const joinUrl = (m) => (m?.join_url && /^https?:\/\/\S+$/i.test(String(m.join_url).trim()) ? String(m.join_url).trim() : '');
-const MEET_MIN = 20; // オンライン面談の長さ（分）。会員の画面の表示に使う
+const MEET_MIN = 20; // オンラインミーティングの長さ（分）。会員の画面の表示に使う
 const meetEnd = (m) => new Date(m.scheduled_at).getTime() + (m.duration_min || MEET_MIN) * 60000;
-// 面談の10分前から、終わる時刻まで
-const meetingLive = (m) => m?.status !== 'canceled' && Date.now() >= new Date(m.scheduled_at).getTime() - 10 * 60000 && Date.now() <= meetEnd(m);
+// ミーティングの5分前から、終わる時刻まで
+const JOIN_BEFORE_MIN = 5; // ミーティングの何分前から「ミーティングに参加する」を出すか（Zoom に入れる時刻）
+const meetingLive = (m) => m?.status !== 'canceled' && Date.now() >= new Date(m.scheduled_at).getTime() - JOIN_BEFORE_MIN * 60000 && Date.now() <= meetEnd(m);
 const zoomHelpLink = () => '<a class="zoom-help" href="#/help/zoom">Zoomの入り方を見る ›</a>';
-// ホームのいちばん上に出す「面談に参加する」（面談の10分前〜終わるまで）
+// ホームのいちばん上に出す「ミーティングに参加する」（ミーティングの5分前〜終わるまで）
 const joinNow = (m) => {
   const url = joinUrl(m);
   const started = Date.now() >= new Date(m.scheduled_at).getTime();
   return `<div class="next-action join-now cat-meeting"><span class="na-ico" aria-hidden="true">${icon('video')}</span>
-    <span class="na-body"><span class="na-eyebrow">${started ? '面談の時間です' : 'まもなく面談です'}</span><b>${meetRange(m)} のオンライン面談（${m.duration_min || MEET_MIN}分）</b>
+    <span class="na-body"><span class="na-eyebrow">${started ? 'ミーティングの時間です' : 'まもなくミーティングです'}</span><b>${meetRange(m)} のオンラインミーティング（${m.duration_min || MEET_MIN}分）</b>
       ${url ? '' : `<small>参加のリンクがまだ表示されていません。お手数ですが、<a href="#/concierge">コンシェルジュサポート</a>かお電話（<a href="tel:${esc(CONTACT.tel)}">${esc(CONTACT.telDisplay)}</a>）でお知らせください。</small>`}</span>
-    ${url ? `<a class="btn btn-gold btn-block join-go join-big" href="${esc(url)}" target="_blank" rel="noopener">▶ 面談に参加する</a>` : ''}
+    ${url ? `<a class="btn btn-gold btn-block join-go join-big" href="${esc(url)}" target="_blank" rel="noopener">▶ ミーティングに参加する</a>` : ''}
     ${m.join_info ? `<p class="pre small join-info">${esc(m.join_info)}</p>` : ''}
     ${zoomHelpLink()}</div>`;
 };
-const joinBox = (m) => `<div class="join-box"><div class="join-h">${icon('video')}<b>${meetRange(m)} の面談</b><small>${m.duration_min || MEET_MIN}分</small></div>
-  ${joinUrl(m) ? `<a class="btn btn-gold btn-block join-go" href="${esc(joinUrl(m))}" target="_blank" rel="noopener">▶ 面談に参加する</a>` : ''}
+const joinBox = (m) => `<div class="join-box"><div class="join-h">${icon('video')}<b>${meetRange(m)} のミーティング</b><small>${m.duration_min || MEET_MIN}分</small></div>
+  ${joinUrl(m) ? `<a class="btn btn-gold btn-block join-go" href="${esc(joinUrl(m))}" target="_blank" rel="noopener">▶ ミーティングに参加する</a>` : ''}
   ${m.join_info ? `<p class="pre small join-info">${esc(m.join_info)}</p>` : ''}
   ${'pre_at' in m ? (m.pre_at ? `<a class="join-pre done" href="#/meeting-pre/${m.id}">✓ 事前アンケートに回答済み（直す）</a>`
     : new Date(m.scheduled_at).getTime() - Date.now() < 8 * DAY ? `<a class="btn btn-sub btn-block join-pre" href="#/meeting-pre/${m.id}">📝 事前アンケートに答える（3分・前日までに）</a>` : '') : ''}
   ${zoomHelpLink()}</div>`;
 
 // ---------- コンシェルジュサポート（会員とスタッフの連絡）----------
-// スイングの質問は受けない（動画の質問欄・面談へ案内する）。会員は用件を選んでから送る
-// （面談の予約・日時の変更は hacomono で行う。ここでは参加のしかたなどを受ける）
-const CC_CATS = [['meeting', '面談の参加のしかた'], ['payment', 'お支払い・ご契約'], ['app', 'アプリの使い方'], ['other', 'その他']];
+// スイングの質問は受けない（動画の質問欄・ミーティングへ案内する）。会員は用件を選んでから送る
+// （ミーティングの予約・日時の変更は hacomono で行う。ここでは参加のしかたなどを受ける）
+const CC_CATS = [['meeting', 'ミーティングの参加のしかた'], ['payment', 'お支払い・ご契約'], ['app', 'アプリの使い方'], ['other', 'その他']];
 // 用件ごとの入力例
 const CC_PLACEHOLDER = {
-  meeting: '例：面談の参加リンクを押しても、Zoomが開きません',
+  meeting: '例：ミーティングの参加リンクを押しても、Zoomが開きません',
   payment: '例：支払いのカードを変更したいです',
-  app: '例：動画を送るボタンが見つかりません',
+  app: '例：撮影・提出のボタンが見つかりません',
   other: 'ご用件をお書きください',
 };
 const CC_HOURS = '受付時間 11:00〜20:00　1〜2営業日以内にお返事します';
 const CC_TEMPLATES = [
-  ['スイングの質問への返信', 'ご質問ありがとうございます。\nスイングや練習のご相談は、次に動画を送るときの「質問」欄に書いていただくと、動画を見ながら詳しくお答えできます。オンライン面談でもお受けしていますので、ぜひご活用ください。'],
-  ['面談の案内', '次回のオンライン面談のご案内です。\nホームの「次回の面談」にある「▶ 面談に参加する」から入れます。開始5分前から入室できます。当日はよろしくお願いいたします。'],
+  ['スイングの質問への返信', 'ご質問ありがとうございます。\nスイングや練習のご相談は、次の撮影・提出の「質問」欄に書いていただくと、動画を見ながら詳しくお答えできます。オンラインミーティングでもお受けしていますので、ぜひご活用ください。'],
+  ['ミーティングの案内', '次回のオンラインミーティングのご案内です。\nホームの「次回のミーティング」にある「▶ ミーティングに参加する」から入れます。開始5分前から入室できます。当日はよろしくお願いいたします。'],
   ['受け付けました', 'ご連絡ありがとうございます。内容を確認して、改めてご連絡いたします。'],
   ['日程変更の受付', 'ご連絡ありがとうございます。日程の変更を承りました。ご都合のよい日時の候補を2〜3つ教えていただけますか？'],
 ];
@@ -2943,7 +2948,7 @@ async function viewConcierge() {
   const p = state.profile;
   const r = await sb.from('concierge_messages').select('*').eq('member_id', p.id).order('created_at').limit(300).then((x) => x, (e) => ({ error: e }));
   if (r.error) {
-    return header('コンシェルジュサポート', 'menu') + `<div class="content"><div class="card"><p>コンシェルジュサポートは準備中です。ご連絡はLINEでお願いします。面談の予約・変更は、下の「面談を予約する」からできます。</p>${lineBtn('LINEで連絡する')}${bookBtn()}</div></div>` + memberNav('menu');
+    return header('コンシェルジュサポート', 'menu') + `<div class="content"><div class="card"><p>コンシェルジュサポートは準備中です。ご連絡はLINEでお願いします。ミーティングの予約・変更は、下の「ミーティングを予約する」からできます。</p>${lineBtn('LINEで連絡する')}${bookBtn()}</div></div>` + memberNav('menu');
   }
   const list = r.data || [];
   if (list.some((m) => m.from_staff && !m.read_at)) sb.rpc('concierge_mark_read', { p_member: p.id }).then(() => { state.ccUnread = 0; }, () => {});
@@ -2951,13 +2956,13 @@ async function viewConcierge() {
   return header('コンシェルジュサポート', 'menu') + `<div class="content cc-page">
     <div class="card cc-guide">
       <b>こちらでお受けしていること</b>
-      <ul><li>アプリの使い方</li><li>お支払い・ご契約の手続き</li><li>面談の参加のしかた（Zoomの入り方など）</li></ul>
-      <p class="cc-note">面談の<b>予約・日時の変更</b>は、hacomono（LINEの予約と同じ画面）からお願いします。</p>
+      <ul><li>アプリの使い方</li><li>お支払い・ご契約の手続き</li><li>ミーティングの参加のしかた（Zoomの入り方など）</li></ul>
+      <p class="cc-note">ミーティングの<b>予約・日時の変更</b>は、hacomono（LINEの予約と同じ画面）からお願いします。</p>
       ${bookBtn({ note: false })}
-      <p class="cc-note">スイングや練習のご質問は、<a class="cc-sub-link" href="#/submit">動画を送るとき</a>の「質問」欄か、オンライン面談でお受けしています（動画を見ながらお答えできるため）。</p>
+      <p class="cc-note">スイングや練習のご質問は、<a class="cc-sub-link" href="#/submit">撮影・提出のとき</a>の「質問」欄か、オンラインミーティングでお受けしています（動画を見ながらお答えできるため）。</p>
       <p class="muted small" style="margin:6px 0 0">${CC_HOURS}</p>
     </div>
-    <div class="cc-thread">${list.length ? ccThread(list, false) : '<p class="muted small cc-empty">まだやりとりはありません。面談の案内なども、ここに届きます。</p>'}</div>
+    <div class="cc-thread">${list.length ? ccThread(list, false) : '<p class="muted small cc-empty">まだやりとりはありません。ミーティングの案内なども、ここに届きます。</p>'}</div>
     <form class="form card cc-form" data-form="concierge">
       <p class="cc-hint">ご用件を選ぶと入力欄が出ます</p>
       <fieldset class="cc-cats"><legend>ご用件を選んでください</legend>${CC_CATS.map(([k, l]) => `<label class="chip"><input type="radio" name="category" value="${k}" required data-cc-cat><span>${l}</span></label>`).join('')}</fieldset>
@@ -2969,7 +2974,7 @@ async function viewConcierge() {
   </div>` + memberNav('menu');
 }
 // スタッフ：お返事待ちを探す。会員の最後の連絡が、スタッフの最後の返信と「対応不要」にした日時より新しいもの
-// 自動で送った連絡（事前アンケートのお願い・面談のお礼など。is_auto）は、返信として数えない
+// 自動で送った連絡（事前アンケートのお願い・ミーティングのお礼など。is_auto）は、返信として数えない
 // done：会員ID → 「対応不要」にした日時
 const tms = (iso) => (iso ? new Date(iso).getTime() : 0);
 function ccPending(msgs, done = new Map()) {
@@ -2990,16 +2995,16 @@ async function loadConcierge(days = 60) {
 // ダッシュボードから「声をかける」：定型文を入れた状態で、その会員との連絡を開く
 const HACOMONO_URL = 'https://alltimegolf.hacomono.jp';
 const ccNudgeBtn = (memberId, text, label = '声をかける') => `<button type="button" class="btn btn-sm btn-sub" data-action="cc-nudge" data-member="${memberId}" data-text="${esc(text)}">${label}</button>`;
-// 面談の案内（次回の面談の日時・参加リンクを入れる）
+// ミーティングの案内（次回のミーティングの日時・参加リンクを入れる）
 function ccMeetingGuide(mt) {
   if (!mt) return CC_TEMPLATES[1][1];
   const end = new Date(new Date(mt.scheduled_at).getTime() + (mt.duration_min || MEETING_MIN) * 60000);
   const hm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  return ['次回のオンライン面談のご案内です。',
+  return ['次回のオンラインミーティングのご案内です。',
     `日時：${fmtShort(mt.scheduled_at)}〜${hm(end)}（${mt.duration_min || MEETING_MIN}分）`,
     mt.join_url ? `参加リンク（Zoom）：${mt.join_url}` : '',
     (mt.join_info || '').trim(),
-    'ホームの「次回の面談」にある「▶ 面談に参加する」からも入れます。開始5分前から入室できます。当日はよろしくお願いいたします。'].filter(Boolean).join('\n');
+    'ホームの「次回のミーティング」にある「▶ ミーティングに参加する」からも入れます。開始5分前から入室できます。当日はよろしくお願いいたします。'].filter(Boolean).join('\n');
 }
 async function viewConciergeAdmin(memberId) {
   const staff = await staffList();
@@ -3046,8 +3051,8 @@ async function viewConciergeAdmin(memberId) {
   const doneAt = thread?.done_at || null;
   const waiting = ccPending(list, new Map(doneAt ? [[memberId, doneAt]] : [])).length > 0;
   const lastMember = list.filter((x) => !x.from_staff).at(-1);
-  // 定型文（面談の案内は、次回の面談の日時と参加リンクを入れる）
-  state.ccTpls = CC_TEMPLATES.map(([l, t]) => [l, l === '面談の案内' ? ccMeetingGuide(nextMt) : t]);
+  // 定型文（ミーティングの案内は、次回のミーティングの日時と参加リンクを入れる）
+  state.ccTpls = CC_TEMPLATES.map(([l, t]) => [l, l === 'ミーティングの案内' ? ccMeetingGuide(nextMt) : t]);
   // ダッシュボードの「声をかける」から来たときは、その文を入れておく
   const draft = state.ccDraft?.member === memberId ? state.ccDraft.text : '';
   state.ccDraft = null;
@@ -3055,8 +3060,8 @@ async function viewConciergeAdmin(memberId) {
   if (list.length) ccScroll();
   return header(`${m.name || '会員'}さんとの連絡`, 'admin/concierge') + `<div class="content cc-page">
     <div class="card cc-meta-card"><div class="between"><div>${memberLink(m.id, m.name)}<span class="muted small">　${esc(planLabel(m.plan))}</span></div>
-      ${nextMt ? `<span class="small">次回の面談 <b>${fmtShort(nextMt.scheduled_at)}</b>　参加リンク：${nextMt.join_url ? '<span class="pill ok">あり</span>' : `<span class="pill warn">なし</span>`}
-        <button type="button" class="btn btn-sm btn-sub" data-action="meeting-move" data-id="${nextMt.id}" data-at="${nextMt.scheduled_at}" data-min="${nextMt.duration_min}" data-staff="${esc(nextMt.staff_id || '')}">リンク・日時</button></span>` : '<span class="muted small">次回の面談は未定</span>'}</div></div>
+      ${nextMt ? `<span class="small">次回のミーティング <b>${fmtShort(nextMt.scheduled_at)}</b>　参加リンク：${nextMt.join_url ? '<span class="pill ok">あり</span>' : `<span class="pill warn">なし</span>`}
+        <button type="button" class="btn btn-sm btn-sub" data-action="meeting-move" data-id="${nextMt.id}" data-at="${nextMt.scheduled_at}" data-min="${nextMt.duration_min}" data-staff="${esc(nextMt.staff_id || '')}">リンク・日時</button></span>` : '<span class="muted small">次回のミーティングは未定</span>'}</div></div>
     <div class="cc-thread">${list.length ? ccThread(list, true, nameOf) : '<p class="muted small cc-empty">まだやりとりはありません。</p>'}</div>
     ${waiting ? `<div class="card cc-wait-bar"><span class="pill warn">お返事待ち</span><span class="small grow">返信がいらない連絡（「ありがとうございました」など）は、「対応不要」にするとお返事待ちから外れます。</span>
         <button type="button" class="btn btn-sm btn-sub" data-action="cc-done" data-member="${m.id}">対応不要にする</button></div>`
@@ -3150,7 +3155,7 @@ function adminTodoParts({ pending, meetings, allMeetings, people, notices, ccWai
   return { active, lateMeetings, needMeeting, unpaid, soonExpire, pastDue, cancelReq, todo };
 }
 
-// メニューの件数（やること・確認待ちの動画・結果未入力の面談・コンシェルジュのお返事待ち）
+// メニューの件数（やること・確認待ちの動画・結果未入力のミーティング・コンシェルジュのお返事待ち）
 // 画面を開くたびに読み直すと重いので、20秒以内は前の数を使う（操作したあと・1分ごとの更新では読み直す）
 let badgeAt = 0;
 async function loadAdminBadges(force = false) {
@@ -3229,7 +3234,7 @@ async function viewDashboard() {
   const staff = members.filter((m) => m.role === 'admin');
   const nameOf = (id) => people.find((m) => m.id === id)?.name || '（名前未設定）';
   const now = Date.now();
-  // 自分の担当だけ：自分が対応中の動画・自分が対応する面談に絞る
+  // 自分の担当だけ：自分が対応中の動画・自分が対応するミーティングに絞る
   const me = state.profile.id;
   const mine = mineOnly();
   const allPending = pending;
@@ -3255,9 +3260,9 @@ async function viewDashboard() {
   const sentThisMonth = new Set((subsMonth || []).map((x) => x.member_id));
   const noVideo = liveCredits && subsMonth ? active.filter((m) => !sentThisMonth.has(m.id) && videoLeft.get(m.id)?.video > 0) : [];
   const mdEnd = fmtMD(monthEndYmd);
-  const expText = (x) => [x.video && `動画${x.video}回`, x.meeting && `面談${x.meeting}回`].filter(Boolean).join('・');
-  const nudgeMeeting = `今月のオンライン面談のご予約がまだのようです。\nhacomono（${HACOMONO_URL}）から、ご都合のよい日時をご予約ください（1回20分・Zoom）。\nご不明な点があれば、こちらにご連絡ください。`;
-  const nudgeExpire = (x) => `今月末（${mdEnd}）で、${expText(x)}の権利の期限が切れます。期限までにぜひご利用ください。\n${x.video ? '動画は、アプリの「撮影・提出」から送れます。\n' : ''}${x.meeting ? `面談は、hacomono（${HACOMONO_URL}）からご予約ください。\n` : ''}ご不明な点があれば、こちらにご連絡ください。`;
+  const expText = (x) => [x.video && `動画${x.video}回`, x.meeting && `ミーティング${x.meeting}回`].filter(Boolean).join('・');
+  const nudgeMeeting = `今月のオンラインミーティングのご予約がまだのようです。\nhacomono（${HACOMONO_URL}）から、ご都合のよい日時をご予約ください（1回20分・Zoom）。\nご不明な点があれば、こちらにご連絡ください。`;
+  const nudgeExpire = (x) => `今月末（${mdEnd}）で、${expText(x)}の権利の期限が切れます。期限までにぜひご利用ください。\n${x.video ? '動画は、アプリの「撮影・提出」から送れます。\n' : ''}${x.meeting ? `ミーティングは、hacomono（${HACOMONO_URL}）からご予約ください。\n` : ''}ご不明な点があれば、こちらにご連絡ください。`;
   const nudgeVideo = (n) => `今月はまだスイング動画が届いていないようです。動画を送れる回数が、あと${n}回あります。\nアプリの「撮影・提出」から送っていただくと、コーチが解説をお返しします。お待ちしています。`;
   // 毎月の付与：最後に付与した日と、今月分が付与されていないときの注意（1日の 1:00 を過ぎても今月分がないとき）
   const grantLate = monthGrant && !monthGrant.length && Date.now() > new Date(`${jstMonthFirst()}T01:00:00+09:00`).getTime() && active.some((m) => planCredits(m.plan));
@@ -3299,14 +3304,14 @@ async function viewDashboard() {
       return row(memberLink(x.member_id, m?.name), `${esc(pl?.name || x.plan)}・${fmtShort(x.applied_at)} に「手続きを済ませた」${m && isActive(m) ? '・<b>もう利用できる状態です</b>' : ''}`,
         `<button type="button" class="btn btn-sm btn-gold" data-action="app-confirm" data-member="${x.member_id}" data-plan="${esc(x.plan)}">プランを有効にする</button>`);
     }), '', '<span class="muted small dash-note">hacomono で支払いを確かめてから</span>', 'info')] : []),
-    section('面談：結果の入力待ち', '!', lateMeetings.map((m) => row(`${memberLink(m.member_id, m.profiles?.name)}`, `${fmtShort(m.scheduled_at)} の面談`,
-      `<a class="btn btn-sm" href="#/admin/prep/${m.id}">結果を入力</a>`)), '入力待ちの面談はありません'),
-    section(mine ? '自分が対応する面談（7日）' : '今後7日の面談', '◷', upcoming.map((m) => row(`<b>${meetRange(m)}</b>　${memberLink(m.member_id, m.profiles?.name)}`, `${m.duration_min}分${todayMeetings.includes(m) ? '・<b class="today">今日</b>' : ''}${'staff_id' in m ? `・${m.staff_id ? `対応：${esc(staffName(staff, m.staff_id))}` : '<b class="late">対応者未定</b>'}` : ''}`,
-      `<a class="btn btn-sm btn-sub" href="#/admin/prep/${m.id}">面談モード</a>`)), '予定はありません', '<a class="dash-more" href="#/admin/meetings">面談管理 ›</a>', 'info'),
-    ...(unpaid.length ? [section('面談：都度払いの未払い', '¥', unpaid.map((m) => row(memberLink(m.member_id, m.profiles?.name), `${fmtShort(m.scheduled_at)} の面談`,
+    section('ミーティング：結果の入力待ち', '!', lateMeetings.map((m) => row(`${memberLink(m.member_id, m.profiles?.name)}`, `${fmtShort(m.scheduled_at)} のミーティング`,
+      `<a class="btn btn-sm" href="#/admin/prep/${m.id}">結果を入力</a>`)), '入力待ちのミーティングはありません'),
+    section(mine ? '自分が対応するミーティング（7日）' : '今後7日のミーティング', '◷', upcoming.map((m) => row(`<b>${meetRange(m)}</b>　${memberLink(m.member_id, m.profiles?.name)}`, `${m.duration_min}分${todayMeetings.includes(m) ? '・<b class="today">今日</b>' : ''}${'staff_id' in m ? `・${m.staff_id ? `対応：${esc(staffName(staff, m.staff_id))}` : '<b class="late">対応者未定</b>'}` : ''}`,
+      `<a class="btn btn-sm btn-sub" href="#/admin/prep/${m.id}">ミーティングモード</a>`)), '予定はありません', '<a class="dash-more" href="#/admin/meetings">ミーティング管理 ›</a>', 'info'),
+    ...(unpaid.length ? [section('ミーティング：都度払いの未払い', '¥', unpaid.map((m) => row(memberLink(m.member_id, m.profiles?.name), `${fmtShort(m.scheduled_at)} のミーティング`,
       `<button type="button" class="btn btn-sm" data-action="meeting-paid" data-id="${m.id}">支払い済みにする</button>`)), '')] : []),
-    section('今月まだ面談の予約がない会員（hacomonoで未予約）', '◎', needMeeting.map((m) => row(memberLink(m.id, m.name), `${esc(planLabel(m.plan))}（面談の権利つき）`,
-      ccNudgeBtn(m.id, nudgeMeeting, '予約をお願いする'))), '全員、今月の面談の予約が入っています'),
+    section('今月まだミーティングの予約がない会員（hacomonoで未予約）', '◎', needMeeting.map((m) => row(memberLink(m.id, m.name), `${esc(planLabel(m.plan))}（ミーティングの権利つき）`,
+      ccNudgeBtn(m.id, nudgeMeeting, '予約をお願いする'))), '全員、今月のミーティングの予約が入っています'),
     ...(liveCredits ? [section(`今月末（${mdEnd}）で切れる回数がある会員`, '⌛', expiringList.map((m) => row(memberLink(m.id, m.name), `${expText(expiring.get(m.id))} が今月末で期限切れ`,
       ccNudgeBtn(m.id, nudgeExpire(expiring.get(m.id))))), '今月末で切れる回数がある会員はいません', '', 'watch')] : []),
     ...(liveCredits && subsMonth ? [section('今月まだ動画を送っていない会員', '▶', noVideo.map((m) => row(memberLink(m.id, m.name), `動画の残り ${videoLeft.get(m.id).video}回`,
@@ -3314,7 +3319,7 @@ async function viewDashboard() {
   ];
   // 自動の処理の状態（毎月の付与・自動処理の失敗。データベースの設定前は出さない）
   const sysLines = [
-    ...(lastGrant ? [`<div class="dash-row"><div class="grow">最終付与：<b>${lastGrant[0] ? jstYmd(lastGrant[0].granted_at).replaceAll('-', '/') : 'まだありません'}</b><small>毎月1日に、プランの回数（動画・面談）を自動で付与します</small></div></div>`] : []),
+    ...(lastGrant ? [`<div class="dash-row"><div class="grow">最終付与：<b>${lastGrant[0] ? jstYmd(lastGrant[0].granted_at).replaceAll('-', '/') : 'まだありません'}</b><small>毎月1日に、プランの回数（動画・ミーティング）を自動で付与します</small></div></div>`] : []),
     ...(grantLate ? [`<div class="dash-row"><div class="grow"><b class="late">今月分の付与がまだ行われていません</b><small>自動の付与が止まっている可能性があります。会員の「プラン・権利」から「今月分を付与」できます。続くときは管理者に連絡してください</small></div></div>`] : []),
     ...(jobFails || []).map((j) => `<div class="dash-row"><div class="grow"><b class="late">自動の処理に失敗：${esc(j.job)}</b><small>${fmtShort(j.ran_at)}${j.detail ? `・${esc(String(j.detail).slice(0, 120))}` : ''}</small></div></div>`),
   ];
@@ -3356,7 +3361,7 @@ async function viewDashboard() {
       <div class="dash-h"><span class="dash-i" aria-hidden="true">📅</span><b>月末のお知らせ：来月の設定に変更はありませんか？</b></div>
       <ul class="me-check">
         <li>来月のロードマップの<b>テーマ・ドリル</b>は決まっていますか？</li>
-        <li>プランの変更・<b>利用期限</b>・面談の予定に変更はありませんか？</li>
+        <li>プランの変更・<b>利用期限</b>・ミーティングの予定に変更はありませんか？</li>
         <li>今月のテーマを手で書いた会員は、来月は自動で<b>ロードマップのテーマ</b>に戻ります。</li>
       </ul>
       ${missing.length ? `<p class="me-h">設定がまだの会員（${missing.length}名）</p><div class="dash-list">${missing.map(([id, rs]) => `<div class="dash-row"><div class="grow">${memberLink(id, nameOf.get(id))}<small>${[...rs.soon, ...rs.later].map((r) => `${fmtMD(r.publish_on)} ${rmMissing(r)}`).join('、')}</small></div><a class="btn btn-sm" href="#/admin/roadmap/${id}">設定する</a></div>`).join('')}</div>` : '<p class="muted small">2か月先までのロードマップは、すべて設定されています。</p>'}
@@ -3368,13 +3373,13 @@ async function viewDashboard() {
     ${monthEnd}
     <div class="kpis">
       <a class="kpi${pending.length ? ' alert' : ''}" href="#/admin/inbox"><span>確認待ちの動画</span><b>${pending.length}</b><small>${overdue.length ? `<b class="late">返信目標（${REPLY_TARGET_H}時間）超過 ${overdue.length}件</b>` : pending.length ? `いちばん古いもの ${oldestWait}日前` : 'なし'}</small></a>
-      <a class="kpi" href="#/admin/meetings"><span>今日の面談</span><b>${todayMeetings.length}</b><small>今後7日で ${upcoming.length}件</small></a>
+      <a class="kpi" href="#/admin/meetings"><span>今日のミーティング</span><b>${todayMeetings.length}</b><small>今後7日で ${upcoming.length}件</small></a>
       <div class="kpi${todo ? ' alert' : ''}"><span>対応が必要</span><b>${todo}</b><small>下の一覧で確認</small></div>
       <a class="kpi" href="#/admin/members"><span>契約中の会員</span><b>${active.length}</b><small>登録 ${people.length}名</small></a>
     </div>
-    ${allPending.some(claimOn) || meetings.some((m) => 'staff_id' in m) || mine ? `<div class="mine-bar">${mineToggle()}${mine ? '<span class="muted small">自分が対応中の動画・自分が対応する面談だけを表示しています</span>' : ''}</div>` : ''}
+    ${allPending.some(claimOn) || meetings.some((m) => 'staff_id' in m) || mine ? `<div class="mine-bar">${mineToggle()}${mine ? '<span class="muted small">自分が対応中の動画・自分が対応するミーティングだけを表示しています</span>' : ''}</div>` : ''}
     <div class="dash-top"><p class="dash-legend"><span class="lg todo">対応が必要</span><span class="lg watch">様子を見る</span><span class="lg info">お知らせ</span><span class="lg celebrate">お祝い</span></p>
-      <span class="dash-links"><a class="btn btn-sm btn-sub" href="#/admin/templates">✎ テンプレート</a><a class="btn btn-sm btn-sub" href="#/admin/quotas">⚙ プランの回数</a><a class="btn btn-sm btn-sub" href="#/admin/hacomono">🔗 hacomono 連携</a><a class="btn btn-sm btn-sub" href="#/admin/booking">📅 オンライン面談の受付</a><a class="btn btn-sm btn-sub" href="#/admin/announce">📣 お知らせを送る</a><a class="btn btn-sm ${fbOpen ? 'btn-alert' : 'btn-sub'}" href="#/admin/feedback">🛠 不具合・要望${fbOpen ? ` <em>${fbOpen}件</em>` : ''}</a></span></div>
+      <span class="dash-links"><a class="btn btn-sm btn-sub" href="#/admin/templates">✎ テンプレート</a><a class="btn btn-sm btn-sub" href="#/admin/quotas">⚙ プランの回数</a><a class="btn btn-sm btn-sub" href="#/admin/hacomono">🔗 hacomono 連携</a><a class="btn btn-sm btn-sub" href="#/admin/booking">📅 オンラインミーティングの受付</a><a class="btn btn-sm btn-sub" href="#/admin/announce">📣 お知らせを送る</a><a class="btn btn-sm ${fbOpen ? 'btn-alert' : 'btn-sub'}" href="#/admin/feedback">🛠 不具合・要望${fbOpen ? ` <em>${fbOpen}件</em>` : ''}</a></span></div>
     <div class="cols">
       <div class="col-main">${left.map((h, i) => `<div class="blk" style="--o:${i}">${h}</div>`).join('')}</div>
       <div class="col-side">${sysSec ? `<div class="blk" style="--o:9">${sysSec}</div>` : ''}${right.map((h, i) => `<div class="blk" style="--o:${10 + i}">${h}</div>`).join('')}
@@ -3386,7 +3391,7 @@ async function viewDashboard() {
   </div>` + adminNav('admin/dashboard');
 }
 
-// 面談の管理
+// ミーティングの管理
 async function viewMeetings() {
   const tab = state.meetingTab;
   let [list, members, staff] = await Promise.all([
@@ -3410,7 +3415,7 @@ async function viewMeetings() {
     day = d;
     const t = new Date(m.scheduled_at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
     const actions = m.status === 'scheduled'
-      ? `<a class="btn btn-sm btn-gold" href="#/admin/prep/${m.id}">面談モード</a>
+      ? `<a class="btn btn-sm btn-gold" href="#/admin/prep/${m.id}">ミーティングモード</a>
          <a class="btn btn-sm" href="#/admin/prep/${m.id}/rec">結果を入力</a>
          <button type="button" class="btn btn-sm btn-sub" data-action="meeting-move" data-id="${m.id}" data-at="${m.scheduled_at}" data-min="${m.duration_min}" data-staff="${esc(m.staff_id || '')}">${m.join_url ? '🔗 ' : ''}日時・リンク</button>
          ${late.includes(m) ? `<button type="button" class="btn btn-sm btn-sub" data-action="meeting-status" data-id="${m.id}" data-status="no_show">欠席</button>` : ''}
@@ -3424,17 +3429,17 @@ async function viewMeetings() {
     </div>`;
   }).join('');
   const tabBtn = (k, label, n) => `<button type="button" data-action="meeting-tab" data-tab="${k}" class="${tab === k ? 'on' : ''}" aria-pressed="${tab === k}">${label}${n ? `<em>${n}</em>` : ''}</button>`;
-  return header('面談') + `<div class="content wide">
+  return header('ミーティング') + `<div class="content wide">
     <div class="between" style="flex-wrap:wrap;gap:10px">
-      <div class="filter-chips" role="group" aria-label="表示する面談">${tabBtn('upcoming', 'これから', upcoming.length)}${tabBtn('late', '結果入力待ち', late.length)}${tabBtn('past', '過去', 0)}</div>
+      <div class="filter-chips" role="group" aria-label="表示するミーティング">${tabBtn('upcoming', 'これから', upcoming.length)}${tabBtn('late', '結果入力待ち', late.length)}${tabBtn('past', '過去', 0)}</div>
       <span class="row" style="gap:8px">${staffOn || mineOnly() ? mineToggle() : ''}<a class="btn btn-sm btn-sub" href="#/admin/member/${state.profile.id}/info">⚙ 自分のZoom</a><button type="button" class="btn btn-gold btn-sm" data-action="meeting-add">＋ hacomonoの予約を登録</button></span>
     </div>
-    <p class="muted small">面談の予約は、会員がhacomono（LINE）から入れます。hacomonoに入った予約を、ここに登録してください。登録すると会員の「次回の面談」に表示され、前日にお知らせメールが届きます（メール設定後）。オンライン面談は1回20分・毎時55分開始（例：18:55〜19:15）で、1人のプロ・コーチにつき1時間の枠に1件までです（もう1枠は店舗のレッスン）。終わりの時刻を守れるよう、時間に気をつけてください。</p>
-    ${rows ? `<div class="meeting-list">${rows}</div>` : `<div class="empty">${tab === 'late' ? '結果の入力待ちはありません 🎉' : tab === 'past' ? '過去の面談はまだありません' : 'これからの面談はありません'}</div>`}
+    <p class="muted small">ミーティングの予約は、会員がhacomono（LINE）から入れます。hacomonoに入った予約を、ここに登録してください。登録すると会員の「次回のミーティング」に表示され、前日にお知らせメールが届きます（メール設定後）。オンラインミーティングは1回20分・毎時55分開始（例：18:55〜19:15）で、1人のコーチにつき1時間の枠に1件までです（もう1枠は店舗のレッスン）。終わりの時刻を守れるよう、時間に気をつけてください。</p>
+    ${rows ? `<div class="meeting-list">${rows}</div>` : `<div class="empty">${tab === 'late' ? '結果の入力待ちはありません 🎉' : tab === 'past' ? '過去のミーティングはまだありません' : 'これからのミーティングはありません'}</div>`}
   </div>` + adminNav('admin/meetings');
 }
 let meetingMembers = [];
-// 面談予約：会員の面談の権利の残りを見て、支払い方法の初期値を決める
+// ミーティング予約：会員のミーティングの権利の残りを見て、支払い方法の初期値を決める
 let creditsReady = null;
 const payTypeOptions = (sel) => [['credit', '権利を使う'], ['unpaid', '都度払い（未払い）'], ['paid', '都度払い（支払い済み）'], ['free', '無料']]
   .map(([k, l]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${l}</option>`).join('');
@@ -3450,7 +3455,7 @@ async function refreshPayType(wrap) {
   sel.options[0].textContent = `権利を使う（残り${count}回）`;
   sel.options[0].disabled = !count;
   sel.value = count ? 'credit' : 'unpaid';
-  hint.textContent = count ? '予約した時点で権利を1回使います（キャンセルにすると戻ります。欠席は戻りません）。' : '面談の権利が残っていないため、都度払いになります。';
+  hint.textContent = count ? '予約した時点で権利を1回使います（キャンセルにすると戻ります。欠席は戻りません）。' : 'ミーティングの権利が残っていないため、都度払いになります。';
 }
 let ccMembers = []; // コンシェルジュの「会員に新しく送る」の候補
 async function meetingMemberOptions(selected) {
@@ -3738,8 +3743,8 @@ async function viewMembers() {
     if (m.role === 'admin') return '';
     const f = [];
     if (pendBy.get(m.id)) f.push(`<span class="flag red">動画 ${pendBy.get(m.id)}件 確認待ち</span>`);
-    if (isActive(m) && hasMeetingPlan(m.plan) && !metBy.has(m.id)) f.push('<span class="flag yellow">今月の面談 未予約</span>');
-    if (m.next_meeting_at && new Date(m.next_meeting_at).getTime() > Date.now()) f.push(`<span class="flag">面談 ${fmtShort(m.next_meeting_at)}</span>`);
+    if (isActive(m) && hasMeetingPlan(m.plan) && !metBy.has(m.id)) f.push('<span class="flag yellow">今月のミーティング 未予約</span>');
+    if (m.next_meeting_at && new Date(m.next_meeting_at).getTime() > Date.now()) f.push(`<span class="flag">ミーティング ${fmtShort(m.next_meeting_at)}</span>`);
     if (m.access_until && m.access_until >= today() && m.access_until <= isoDaysFrom(14).slice(0, 10)) f.push(`<span class="flag yellow">期限 ${fmtDate(m.access_until)}</span>`);
     if (m.subscription_status === 'past_due') f.push('<span class="flag red">支払い遅延</span>');
     if (m.deletion_requested_at) f.push(`<span class="flag red">削除予定 ${fmtDate(deleteOn(m))}</span>`);
@@ -3777,21 +3782,21 @@ async function viewMembers() {
   </div>` + adminNav('admin/members');
 }
 
-// 会員詳細：動画・面談の権利（残り・期限・明細）と、付与・追加のボタン
+// 会員詳細：動画・ミーティングの権利（残り・期限・明細）と、付与・追加のボタン
 function creditCard(m, rows) {
   if (m.role === 'admin') return '';
-  if (!rows) return `<div class="card"><b>権利（動画・面談の回数）</b><p class="muted small">データベースの設定（20261018000000_credits.sql）がまだのため表示できません。</p></div>`;
+  if (!rows) return `<div class="card"><b>権利（動画・ミーティングの回数）</b><p class="muted small">データベースの設定（20261018000000_credits.sql）がまだのため表示できません。</p></div>`;
   const cs = creditSummary(rows);
   const pc = planCredits(m.plan);
   const granted = rows.some((c) => c.source === 'monthly' && c.granted_on >= monthStart().slice(0, 10));
   return `<div class="card credit-card">
-    <div class="between"><b>権利（動画・面談の回数）</b><span class="muted small">${pc ? `毎月 動画${pc.video}回${pc.meeting ? `・面談${pc.meeting}回` : ''}` : '毎月の付与なし'}</span></div>
-    <div class="credit-nums"><div><span>動画</span><b>${cs.video.length}<small>回</small></b></div><div><span>面談</span><b>${cs.meeting.length}<small>回</small></b></div></div>
+    <div class="between"><b>権利（動画・ミーティングの回数）</b><span class="muted small">${pc ? `毎月 動画${pc.video}回${pc.meeting ? `・ミーティング${pc.meeting}回` : ''}` : '毎月の付与なし'}</span></div>
+    <div class="credit-nums"><div><span>動画</span><b>${cs.video.length}<small>回</small></b></div><div><span>ミーティング</span><b>${cs.meeting.length}<small>回</small></b></div></div>
     ${cs.live.length ? `<p class="small credit-exp">${expiryText(cs.live)}</p>` : ''}
     <div class="credit-btns">
       ${pc && !granted ? `<button type="button" class="btn btn-sm btn-gold" data-action="credit-grant-month" data-member="${m.id}">今月分を付与</button>` : ''}
       <button type="button" class="btn btn-sm btn-sub" data-action="credit-add" data-member="${m.id}" data-kind="video">＋ 動画1回</button>
-      <button type="button" class="btn btn-sm btn-sub" data-action="credit-add" data-member="${m.id}" data-kind="meeting">＋ 面談1回</button>
+      <button type="button" class="btn btn-sm btn-sub" data-action="credit-add" data-member="${m.id}" data-kind="meeting">＋ ミーティング1回</button>
       <button type="button" class="btn btn-sm credit-gift" data-action="credit-gift" data-member="${m.id}" data-name="${esc(m.name || '')}">🎁 動画1回を無料で付与</button>
     </div>
     ${pc && !granted ? '<p class="muted small" style="margin:6px 0 0">今月分はまだ付与されていません（11日以降に契約した会員は、初月は自動で付与されません）。</p>' : ''}
@@ -3885,10 +3890,10 @@ async function viewMemberDetail(id, tab) {
         <option value="admin" ${m.role === 'admin' ? 'selected' : ''}>管理者（コーチ）</option></select>`}
       <button class="btn-block" type="submit">保存する</button>
     </form>
-    ${staff ? (zoomRow === undefined ? '<div class="card"><b>オンライン面談のZoom</b><p class="muted small">データベースの更新（20261123100000_staff_tools.sql）を実行すると、プロ・コーチごとのZoomを登録できます。</p></div>'
+    ${staff ? (zoomRow === undefined ? '<div class="card"><b>オンラインミーティングのZoom</b><p class="muted small">データベースの更新（20261123100000_staff_tools.sql）を実行すると、コーチごとのZoomを登録できます。</p></div>'
       : `<form class="card form staff-zoom" data-form="staff-zoom" data-id="${m.id}">
-      <b>オンライン面談のZoom${self ? '（自分）' : ''}</b>
-      <p class="muted small" style="margin:4px 0 0">面談を登録するとき、このプロ・コーチを選ぶと、参加リンクと案内に自動で入ります。会員には、面談の参加リンクとしてだけ表示されます。</p>
+      <b>オンラインミーティングのZoom${self ? '（自分）' : ''}</b>
+      <p class="muted small" style="margin:4px 0 0">ミーティングを登録するとき、このコーチを選ぶと、参加リンクと案内に自動で入ります。会員には、ミーティングの参加リンクとしてだけ表示されます。</p>
       <label for="zoom_url">Zoomのリンク <span class="muted">（いつも使う個人の部屋）</span></label>
       <input id="zoom_url" name="zoom_url" type="text" maxlength="500" inputmode="url" autocomplete="off" placeholder="https://zoom.us/j/..." value="${esc(zoomRow?.zoom_url || '')}">
       <label for="zoom_note">案内 <span class="muted">（ミーティングID・パスコードなど）</span></label>
@@ -3911,14 +3916,14 @@ async function viewMemberDetail(id, tab) {
     </div>
     ${creditCard(m, mCredits)}`;
 
-  // ---- タブ：面談 ----
+  // ---- タブ：ミーティング ----
   const recentMt = mMeetings.filter((x) => x !== nextMt).slice(0, 10);
-  const paneMeeting = `<div class="section-title" style="margin-top:0"><h2>面談</h2><button type="button" class="btn btn-sm" data-action="meeting-add" data-member="${m.id}">＋ hacomonoの予約を登録</button></div>
+  const paneMeeting = `<div class="section-title" style="margin-top:0"><h2>ミーティング</h2><button type="button" class="btn btn-sm" data-action="meeting-add" data-member="${m.id}">＋ hacomonoの予約を登録</button></div>
     <div class="card">
       ${nextMt ? `<div class="next-meeting"><span>次回</span><b>${meetRange(nextMt)}</b><small>${nextMt.duration_min}分</small>
-          <a class="btn btn-sm btn-gold" href="#/admin/prep/${nextMt.id}">面談モード</a>
+          <a class="btn btn-sm btn-gold" href="#/admin/prep/${nextMt.id}">ミーティングモード</a>
           <button type="button" class="btn btn-sm btn-sub" data-action="meeting-move" data-id="${nextMt.id}" data-at="${nextMt.scheduled_at}" data-min="${nextMt.duration_min}" data-staff="${esc(nextMt.staff_id || '')}">${nextMt.join_url ? '🔗 ' : ''}日時・リンク</button></div>`
-        : '<p class="muted small" style="margin:0">次回の面談は入っていません。会員がhacomono（LINE）で予約したら、「＋ hacomonoの予約を登録」から登録します。</p>'}
+        : '<p class="muted small" style="margin:0">次回のミーティングは入っていません。会員がhacomono（LINE）で予約したら、「＋ hacomonoの予約を登録」から登録します。</p>'}
       ${nextMt ? `<p class="small" style="margin:6px 0 0">支払い：${payPill(nextMt) || '—'}${nextMt.pay_type === 'unpaid' ? ` <button type="button" class="link inline" data-action="meeting-paid" data-id="${nextMt.id}">支払い済みにする</button>` : ''}</p>` : ''}
       ${recentMt.length ? `<div class="mt-history">${recentMt.map((x) => `<div class="list-item small"><div class="grow">${fmtShort(x.scheduled_at)} ${meetingPill(x)} ${payPill(x)}${x.pay_type === 'unpaid' && x.status !== 'canceled' ? ` <button type="button" class="link inline" data-action="meeting-paid" data-id="${x.id}">支払い済みにする</button>` : ''}${x.summary ? `<div class="muted">${esc(x.summary.slice(0, 60))}</div>` : ''}</div>
           <a class="btn btn-sm btn-sub" href="#/admin/prep/${x.id}/rec">${x.status === 'scheduled' ? '結果' : '記録'}</a></div>`).join('')}</div>` : ''}
@@ -4008,15 +4013,15 @@ async function viewMemberDetail(id, tab) {
     ...lessons.filter((x) => daysAgo(x.lesson_date) <= 30).map((x) => ({ t: x.lesson_date, h: `✎ レッスン「${esc(x.title)}」を送付${x.read_at ? '' : ' <span class="pill mute">未読</span>'}` })),
     ...mRounds.filter((x) => daysAgo(x.played_on) <= 30).map((x) => ({ t: x.played_on, h: `⛳ スコア <b>${x.score}</b>（${esc(x.course_name)}）` })),
     ...rmRefs.filter((x) => daysAgo(x.updated_at) <= 30).map((x) => ({ t: x.updated_at, h: `💬 ふり返り：${esc(x.body.slice(0, 50))}` })),
-    ...mMeetings.filter((x) => x.status !== 'scheduled' && daysAgo(x.scheduled_at) <= 30).map((x) => ({ t: x.scheduled_at, h: `◷ 面談 ${meetingPill(x)}` })),
+    ...mMeetings.filter((x) => x.status !== 'scheduled' && daysAgo(x.scheduled_at) <= 30).map((x) => ({ t: x.scheduled_at, h: `◷ ミーティング ${meetingPill(x)}` })),
     ...(mMemos || []).filter((x) => daysAgo(x.created_at) <= 30).map((x) => ({ t: x.created_at, h: `📝 メモ：${esc(x.body.slice(0, 50))}` })),
   ].sort((a, b) => (a.t < b.t ? 1 : -1)).slice(0, 10);
   const tile = (tab, label, value, sub = '', cls = '') => `<button type="button" class="md-tile ${cls}" data-action="md-tab" data-tab="${tab}"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
   const theme = themeOfMonth(m, rmCur);
   const paneSummary = `<div class="md-tiles">
       ${tile('plan', 'プラン', esc(planLabel(m.plan) || '—'), m.current_period_end ? `次回更新 ${fmtMD(m.current_period_end.slice(0, 10))}` : m.access_until ? `期限 ${fmtMD(m.access_until)}` : '')}
-      ${!staff && cs ? tile('plan', '権利の残り', `動画${cs.video.length}・面談${cs.meeting.length}`, `今月の提出 ${counted}本`) : tile('plan', '今月の提出', `${counted}<small>本</small>`)}
-      ${tile('meeting', '次回の面談', nextMt ? fmtShort(nextMt.scheduled_at) : 'なし', nextMt ? `${nextMt.duration_min}分` : '')}
+      ${!staff && cs ? tile('plan', '権利の残り', `動画${cs.video.length}・ミーティング${cs.meeting.length}`, `今月の提出 ${counted}本`) : tile('plan', '今月の提出', `${counted}<small>本</small>`)}
+      ${tile('meeting', '次回のミーティング', nextMt ? fmtShort(nextMt.scheduled_at) : 'なし', nextMt ? `${nextMt.duration_min}分` : '')}
       ${tile('drill', 'ロードマップ', rmMm ? `${rmMm.cur}<small>/${rmMm.total}か月目</small>` : '未作成', rmSt?.soon.length ? '来月までに設定もれ' : rmSt?.later.length ? '再来月に設定もれ' : '', rmSt?.soon.length ? 'bad' : rmSt?.later.length ? 'warn' : '')}
       ${tile('video', '確認待ちの動画', `${pendingSubs}<small>本</small>`, '', pendingSubs ? 'bad' : '')}
       ${tile('lesson', '未読のレッスン', `${unreadLessons}<small>本</small>`, '', unreadLessons ? 'warn' : '')}
@@ -4038,7 +4043,7 @@ async function viewMemberDetail(id, tab) {
     ['summary', 'サマリ', paneSummary],
     ['info', '基本情報', paneInfo],
     ['plan', 'プラン・権利', panePlan],
-    ['meeting', '面談', paneMeeting],
+    ['meeting', 'ミーティング', paneMeeting],
     ['lesson', 'レッスン', paneLesson, unreadLessons],
     ['drill', 'ドリル', paneDrill, rmSt?.soon.length ? '!' : 0],
     ['video', '提出動画', paneVideo, pendingSubs],
@@ -4059,12 +4064,12 @@ async function viewMemberDetail(id, tab) {
 
 // ---------- 電子カルテ（スタッフ・コーチだけが見る。会員には見えない）----------
 // コーチが変わっても、目標・指導の流れ・ドリル・次回対応がひと目で引き継げるように、決まった項目で残す
-const CHART_KINDS = [['meeting', '面談'], ['review', '動画添削'], ['drill', 'ドリル設定'], ['handover', '引き継ぎ'], ['other', 'その他']];
+const CHART_KINDS = [['meeting', 'ミーティング'], ['review', '動画添削'], ['drill', 'ドリル設定'], ['handover', '引き継ぎ'], ['other', 'その他']];
 const chartKind = (k) => CHART_KINDS.find(([v]) => v === k)?.[1] || 'その他';
 // 記録のルール（カルテの一番上に表示する）
 const CHART_RULES = [
   '<b>対応する前に</b>、カルテで目標・前回の助言・実施中のドリル・注意点を読む（担当は固定しないので、毎回ここから）',
-  '面談・動画添削・ドリル設定をしたら、<b>その日のうちに</b>記録する',
+  'ミーティング・動画添削・ドリル設定をしたら、<b>その日のうちに</b>記録する',
   '<b>「次回対応」は必ず書く</b>（何もなければ「なし」）。次に対応する人が、これだけ読めば動けるように',
   '「やったこと・見たこと（事実）」と「課題・気づき（判断）」を分けて書く',
   '略語・自分だけの言い方は使わない。<b>別のコーチが読んで分かる言葉</b>で',
@@ -4078,7 +4083,7 @@ const chartOpenNext = (entries) => (entries || []).filter((e) => !e.next_done &&
 // カルテの「やったこと・見たこと」に残せる文字数（20261123100000_staff_tools.sql で 2000 → 10000 文字）
 const CHART_CONTENT_MAX = 10000;
 const CHART_CONTENT_MAX_OLD = 2000;
-// 面談の記録：Zoomの要約は「やったこと・見たこと」のあとに、この見出しを付けて残す
+// ミーティングの記録：Zoomの要約は「やったこと・見たこと」のあとに、この見出しを付けて残す
 const ZOOM_MARK = '\n\n【Zoomの要約】\n';
 const splitZoom = (content = '') => { const i = content.indexOf(ZOOM_MARK); return i < 0 ? [content, ''] : [content.slice(0, i), content.slice(i + ZOOM_MARK.length)]; };
 // 追加の項目（20261111000000_chart_drill_details.sql を実行すると使える）
@@ -4086,7 +4091,7 @@ const CHART_MORE = [
   ['changes', '前回からの変化', '例：前傾は保てるようになった。トップの右ひじはまだ浮く'],
   ['drill_reason', 'ドリルを選んだ理由・練習方法', '例：切り返しの順番を体で覚えるため。トップで1秒止めて10回、毎日'],
   ['continue_change', '続けること・変えること（理由も）', '例：前傾のドリルは継続。切り返しのドリルを追加（前傾が安定したため）'],
-  ['pending', '保留中の話', '例：ドライバーの買い替えの相談。次の面談で返事をする'],
+  ['pending', '保留中の話', '例：ドライバーの買い替えの相談。次のミーティングで返事をする'],
 ];
 function chartEntryFields(e = {}, pre = 'ce', more = false) {
   const id = (n) => `${pre}-${n}`;
@@ -4135,11 +4140,11 @@ function chartPane({ m, karte, entries, admins, lessons, meetings, roadmap, goal
   const ci = Math.max(0, roadmap.indexOf(cur));
   const y0 = Math.floor(ci / 12) * 12;
   const ms = roadmap.slice(y0, y0 + 12).map((r, j) => ({ r, i: y0 + j })).filter(({ i }) => rmMsLabel(i));
-  // 指導の流れ（記録＋レッスン送付・面談のまとめ・ドリル公開を、日付順に1本にまとめる）
+  // 指導の流れ（記録＋レッスン送付・ミーティングのまとめ・ドリル公開を、日付順に1本にまとめる）
   const feed = [
     ...(entries || []).map((e) => ({ t: e.entry_date, s: e.created_at, html: chartEntryCard(e, nameOf(e.created_by), more) })),
     ...lessons.map((l) => ({ t: l.lesson_date, s: l.created_at, html: `<div class="ch-auto"><span class="pill mute">レッスン送付</span><b>${fmtDate(l.lesson_date)}</b><span>「${esc(l.title)}」${l.created_by ? `<span class="muted">（${esc(nameOf(l.created_by) || 'スタッフ')}）</span>` : ''}</span><a class="small" href="#/lesson/${l.id}">開く ›</a></div>` })),
-    ...meetings.filter((x) => x.status === 'done' && x.summary).map((x) => ({ t: x.scheduled_at.slice(0, 10), s: x.scheduled_at, html: `<div class="ch-auto"><span class="pill mute">面談のまとめ</span><b>${fmtDate(x.scheduled_at)}</b><span class="pre">${esc(x.summary)}</span></div>` })),
+    ...meetings.filter((x) => x.status === 'done' && x.summary).map((x) => ({ t: x.scheduled_at.slice(0, 10), s: x.scheduled_at, html: `<div class="ch-auto"><span class="pill mute">ミーティングのまとめ</span><b>${fmtDate(x.scheduled_at)}</b><span class="pre">${esc(x.summary)}</span></div>` })),
     ...roadmap.filter(rmOpen).map((r) => ({ t: r.publish_on, s: r.publish_on, html: `<div class="ch-auto"><span class="pill mute">ドリル公開</span><b>${fmtDate(r.publish_on)}</b><span>${esc(r.theme || '')}${r.drills ? `（${esc(r.drills.title)}）` : ''}</span></div>` })),
   ].sort((a, b) => (a.t === b.t ? (a.s < b.s ? 1 : -1) : a.t < b.t ? 1 : -1));
   return `${ready ? '' : '<div class="notice">電子カルテを使うには、データベースの設定（20261110000000_chart_and_milestones.sql）を実行してください。</div>'}
@@ -4167,11 +4172,11 @@ function chartPane({ m, karte, entries, admins, lessons, meetings, roadmap, goal
 
     <form class="card form ch-base" data-form="chart-base" data-member="${m.id}" data-prev-coach="${esc(k.coach_name || '')}">
       <div class="between"><b>指導の基本情報</b><span class="muted small">${k.updated_at ? `${fmtShort(k.updated_at)} 更新` : ''}</span></div>
-      <label for="ch-coach">担当プロ <span class="muted">（初回の面談とロードマップの設定）</span></label><input id="ch-coach" name="coach_name" maxlength="50" value="${esc(k.coach_name || '')}" placeholder="例：林">
+      <label for="ch-coach">担当コーチ <span class="muted">（初回カウンセリングとロードマップの設定）</span></label><input id="ch-coach" name="coach_name" maxlength="50" value="${esc(k.coach_name || '')}" placeholder="例：林">
       <label for="ch-focus">いま取り組んでいる課題</label><textarea id="ch-focus" name="focus" rows="2" maxlength="500" placeholder="例：アドレスの前傾を安定させる（10月〜）">${esc(k.focus || '')}</textarea>
       <label for="ch-policy">指導方針・申し送り</label><textarea id="ch-policy" name="policy" rows="3" maxlength="1000" placeholder="例：理屈より体で覚えるタイプ。一度に伝えることは1つに絞る。腰痛があるので回数の多い素振りは避ける">${esc(k.policy || '')}</textarea>
       <button class="btn-block btn-sub" type="submit"${ready ? '' : ' disabled'}>基本情報を保存する</button>
-      <p class="muted small" style="margin:4px 0 0">その後の添削・面談は、手の空いているプロ・コーチが対応します（担当は固定しません）。担当プロを変えると、「引き継ぎ」の記録が自動で残ります。</p>
+      <p class="muted small" style="margin:4px 0 0">その後の添削・ミーティングは、手の空いているコーチが対応します（担当は固定しません）。担当プロを変えると、「引き継ぎ」の記録が自動で残ります。</p>
     </form>
 
     <div class="section-title"><h2>指導記録を書く</h2></div>
@@ -4179,7 +4184,7 @@ function chartPane({ m, karte, entries, admins, lessons, meetings, roadmap, goal
     <form class="card form ch-new" data-form="chart-entry" data-member="${m.id}" data-more="${more ? '1' : ''}">${chartEntryFields({}, 'ce-new', more)}
       <button class="btn-block btn-gold" type="submit"${ready ? '' : ' disabled'}>記録を残す</button></form>
 
-    <div class="section-title"><h2>指導の流れ</h2><span class="muted small">記録・レッスン送付・面談のまとめ・ドリル公開を日付順に</span></div>
+    <div class="section-title"><h2>指導の流れ</h2><span class="muted small">記録・レッスン送付・ミーティングのまとめ・ドリル公開を日付順に</span></div>
     <div class="ch-feed">${feed.length ? feed.map((f) => f.html).join('') : '<div class="card"><p class="muted small" style="margin:0">まだ記録はありません。</p></div>'}</div>
 
     <details class="card ch-karte"><summary><b>カウンセリングシート</b><span class="muted small">初回カウンセリングで聞いた内容</span></summary>
@@ -4225,21 +4230,21 @@ function karteForm(memberId, k, more = false) {
   const filled = KARTE_FIELDS.some(([n]) => k[n]);
   return `<form class="card form karte" data-form="karte" data-member="${memberId}">
     <div class="between"><b>カウンセリングシート</b><span class="muted small">会員には見えません${k.updated_at ? `・${fmtShort(k.updated_at)} 更新` : ''}</span></div>
-    ${filled ? '' : '<p class="muted small" style="margin:4px 0 0">初回カウンセリングで聞いた内容を残しておくと、面談の準備メモにも表示されます。</p>'}
+    ${filled ? '' : '<p class="muted small" style="margin:4px 0 0">初回カウンセリングで聞いた内容を残しておくと、ミーティングの準備メモにも表示されます。</p>'}
     ${fields.map(([n, label, ph, max]) => `<label for="k_${n}">${label}</label><textarea id="k_${n}" name="${n}" rows="2" maxlength="${max}" placeholder="${ph}">${esc(k[n] || '')}</textarea>`).join('')}
     <button class="btn-block" type="submit">シートを保存する</button>
   </form>`;
 }
 
-// 面談の準備メモ：前回の面談から今日までの動きを1画面にまとめる
-// ---------- 面談の事前アンケート（会員）----------
+// ミーティングの準備メモ：前回のミーティングから今日までの動きを1画面にまとめる
+// ---------- ミーティングの事前アンケート（会員）----------
 const PRE_QS = [
   ['pre_done', '今月できたこと・よくなったこと', '例：ドリルを週3回続けられた。7番アイアンの当たりが安定してきた'],
   ['pre_trouble', '困っていること・うまくいかないこと', '例：ドライバーが右に出る。練習場ではいいのにコースで崩れる'],
-  ['pre_ask', '面談で聞きたいこと（1〜2個）', '例：右に出る原因と、家でできる練習を知りたい'],
+  ['pre_ask', 'ミーティングで聞きたいこと（1〜2個）', '例：右に出る原因と、家でできる練習を知りたい'],
 ];
-// 会員：これまでの面談のまとめ（終わった面談のうち、まとめが書かれたもの。新しい順）
-// ホームの「前回の面談のまとめ」と同じ meetings.summary を読む。スタッフ用のメモ（prep_memo）は読まない
+// 会員：これまでのミーティングのまとめ（終わったミーティングのうち、まとめが書かれたもの。新しい順）
+// ホームの「前回のミーティングのまとめ」と同じ meetings.summary を読む。スタッフ用のメモ（prep_memo）は読まない
 async function viewMeetingHistory() {
   const p = state.profile;
   const q = (cols) => sb.from('meetings').select(cols).eq('member_id', p.id).eq('status', 'done').neq('summary', '')
@@ -4252,20 +4257,20 @@ async function viewMeetingHistory() {
   const hm = (iso) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const short = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; };
   const body = list.length ? `
-    <p class="page-lead">これまでのオンライン面談で、コーチがまとめた内容です。新しい順に並んでいます。</p>
-    ${list.length > 1 ? `<div class="mh-tabs" role="tablist" aria-label="面談の日付">${list.map((m, i) => `<button type="button" role="tab" class="mh-tab${i === 0 ? ' on' : ''}" aria-selected="${i === 0}" data-action="mh-go" data-i="${i}">${short(m.scheduled_at)}${i === 0 ? '<small>最新</small>' : ''}</button>`).join('')}</div>` : ''}
+    <p class="page-lead">これまでのオンラインミーティングで、コーチがまとめた内容です。新しい順に並んでいます。</p>
+    ${list.length > 1 ? `<div class="mh-tabs" role="tablist" aria-label="ミーティングの日付">${list.map((m, i) => `<button type="button" role="tab" class="mh-tab${i === 0 ? ' on' : ''}" aria-selected="${i === 0}" data-action="mh-go" data-i="${i}">${short(m.scheduled_at)}${i === 0 ? '<small>最新</small>' : ''}</button>`).join('')}</div>` : ''}
     ${list.map((m, i) => `<article class="card mh-panel" data-i="${i}"${i === 0 ? '' : ' hidden'}>
       <div class="mh-head"><span class="pill ok">完了</span><span class="muted small">${i + 1} / ${list.length}</span></div>
       <h2 class="mh-date">${day(m.scheduled_at)}<small>${hm(m.scheduled_at)}〜${hhmm(new Date(m.scheduled_at).getTime() + (m.duration_min || MEET_MIN) * 60000)}（${m.duration_min || MEET_MIN}分）</small></h2>
       ${names.get(m.staff_id) ? `<p class="small mh-coach">担当：${esc(names.get(m.staff_id))}</p>` : ''}
-      <div class="mh-sum"><b>面談のまとめ</b><p class="pre">${esc(m.summary)}</p></div>
+      <div class="mh-sum"><b>ミーティングのまとめ</b><p class="pre">${esc(m.summary)}</p></div>
       ${list.length > 1 ? `<div class="mh-pager">
-        <button type="button" class="btn btn-sm btn-sub" data-action="mh-go" data-i="${i - 1}"${i === 0 ? ' disabled' : ''}>‹ 新しい面談</button>
-        <button type="button" class="btn btn-sm btn-sub" data-action="mh-go" data-i="${i + 1}"${i === list.length - 1 ? ' disabled' : ''}>前の面談 ›</button></div>` : ''}
+        <button type="button" class="btn btn-sm btn-sub" data-action="mh-go" data-i="${i - 1}"${i === 0 ? ' disabled' : ''}>‹ 新しいミーティング</button>
+        <button type="button" class="btn btn-sm btn-sub" data-action="mh-go" data-i="${i + 1}"${i === list.length - 1 ? ' disabled' : ''}>前のミーティング ›</button></div>` : ''}
     </article>`).join('')}`
-    : emptyBox('🗓', 'まだ面談のまとめはありません。<br>オンライン面談が終わると、コーチのまとめがここに届きます。');
-  return header('面談のまとめ', 'home') + `<div class="content">${body}
-    <div class="card mh-book"><b>次の面談を予約する</b>${bookBtn()}</div>
+    : emptyBox('🗓', 'まだミーティングのまとめはありません。<br>オンラインミーティングが終わると、コーチのまとめがここに届きます。');
+  return header('ミーティングのまとめ', 'home') + `<div class="content">${body}
+    <div class="card mh-book"><b>次のミーティングを予約する</b>${bookBtn()}</div>
   </div>` + memberNav('menu');
 }
 
@@ -4273,19 +4278,19 @@ async function viewMeetingPre(id) {
   const p = state.profile;
   const mt = await sb.from('meetings').select('id, scheduled_at, status, pre_done, pre_trouble, pre_ask, pre_at').eq('id', id).eq('member_id', p.id).maybeSingle().then((r) => (r.error ? null : r.data), () => null);
   if (!mt || !('pre_at' in mt)) return header('事前アンケート', 'home') + '<div class="content"><div class="empty">このアンケートは開けません</div></div>' + memberNav('home');
-  if (mt.status !== 'scheduled') return header('事前アンケート', 'home') + '<div class="content"><div class="empty">この面談は終わっています</div></div>' + memberNav('home');
-  return header('面談の事前アンケート', 'home') + `<div class="content">
-    <div class="card"><b>${meetRange(mt)} のオンライン面談</b>
-      <p class="small" style="margin:6px 0 0">面談の前日までにお答えください。プロが事前に読んで準備するので、当日は短い時間でも、あなたに合ったアドバイスができます。</p></div>
+  if (mt.status !== 'scheduled') return header('事前アンケート', 'home') + '<div class="content"><div class="empty">このミーティングは終わっています</div></div>' + memberNav('home');
+  return header('ミーティングの事前アンケート', 'home') + `<div class="content">
+    <div class="card"><b>${meetRange(mt)} のオンラインミーティング</b>
+      <p class="small" style="margin:6px 0 0">ミーティングの前日までにお答えください。コーチが事前に読んで準備するので、当日は短い時間でも、あなたに合ったアドバイスができます。</p></div>
     <form class="form card" data-form="meeting-pre" data-id="${mt.id}">
       ${PRE_QS.map(([n, label, ph]) => `<label for="${n}">${label}</label><textarea id="${n}" name="${n}" rows="3" maxlength="600" placeholder="${ph}">${esc(mt[n] || '')}</textarea>`).join('')}
-      <p class="small pre-video">📹 最新のスイング動画もお送りいただくと、面談で動画を見ながらお話しできます。<a href="#/submit">動画を送る ›</a></p>
+      <p class="small pre-video">📹 最新のスイング動画もお送りいただくと、ミーティングで動画を見ながらお話しできます。<a href="#/submit">動画を送る ›</a></p>
       <button class="btn-block" type="submit">${mt.pre_at ? '直して送る' : '送る'}</button>
     </form>
   </div>` + memberNav('home');
 }
 
-// ---------- 面談モード（スタッフ：準備と記録を1つの画面で）----------
+// ---------- ミーティングモード（スタッフ：準備と記録を1つの画面で）----------
 // 会員へのまとめを、記録の欄から自動で作る
 function mtgSummary(f) {
   const v = (n) => (f[n]?.value || '').trim();
@@ -4299,7 +4304,7 @@ function mtgSummary(f) {
 const preText = (mt) => (mt.pre_at ? PRE_QS.filter(([n]) => mt[n]).map(([n, label]) => `${label.split('・')[0].replace('（1〜2個）', '')}：${mt[n]}`).join('\n') : '');
 async function viewMeetingPrep(id) {
   const mt = await must(sb.from('meetings').select('*').eq('id', id).maybeSingle());
-  if (!mt) return header('面談の準備メモ', 'admin/meetings') + '<div class="content"><div class="empty">面談が見つかりません</div></div>' + adminNav('admin/meetings');
+  if (!mt) return header('ミーティングの準備メモ', 'admin/meetings') + '<div class="content"><div class="empty">ミーティングが見つかりません</div></div>' + adminNav('admin/meetings');
   const mid = mt.member_id;
   const [m, prevList, karte, notes, rounds, roadmap, tasks] = await Promise.all([
     must(sb.from('profiles').select('id, name, plan, goal, theme, best_score, avg_score, created_at').eq('id', mid).maybeSingle()),
@@ -4352,7 +4357,7 @@ async function viewMeetingPrep(id) {
   if (prev?.summary) hints.push(['', '前回のまとめの内容ができているか確認する']);
 
   const stat = (label, val, sub = '') => `<div class="prep-stat"><span>${label}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
-  // 面談モード（事前アンケート・記録）は 20261116000000_meeting_mode.sql を実行すると使える
+  // ミーティングモード（事前アンケート・記録）は 20261116000000_meeting_mode.sql を実行すると使える
   const modeOn = 'pre_at' in mt;
   const recDrills = await (lessons.length ? sb.from('lesson_drills').select('drills(title)').in('lesson_id', lessons.map((l) => l.id)).then((r) => (r.data || []).map((x) => x.drills?.title).filter(Boolean), () => []) : []);
   const drillCands = [...new Set([nowItem?.drills?.title, nextItem?.drills?.title, ...recDrills].filter(Boolean))];
@@ -4361,19 +4366,19 @@ async function viewMeetingPrep(id) {
   const prep = await sb.from('meeting_prep').select('memo').eq('meeting_id', mt.id).maybeSingle().then((r) => (r.error ? null : { memo: r.data?.memo || '' }), () => null);
   const prepLegacy = !prep && 'prep_memo' in mt;
   const prepMemo = prep ? prep.memo : prepLegacy ? mt.prep_memo || '' : '';
-  // 記録ずみの面談は、前に保存した記録（カルテ）を入れておく。保存し直すと、同じ記録を書き換える（二重にならない）
+  // 記録ずみのミーティングは、前に保存した記録（カルテ）を入れておく。保存し直すと、同じ記録を書き換える（二重にならない）
   const entry = done && mt.chart_entry_id ? await sb.from('chart_entries').select('*').eq('id', mt.chart_entry_id).maybeSingle().then((r) => (r.error ? null : r.data), () => null) : null;
   const [entryContent, entryAi] = splitZoom(entry?.content || '');
   const ev = (n) => esc(entry?.[n] || '');
   const contentMax = 'chart_entry_id' in mt ? CHART_CONTENT_MAX : CHART_CONTENT_MAX_OLD;
-  const recordForm = `<section class="card mtg-rec"><div class="between"><b>📝 面談の記録</b><span class="muted small">面談中は単語だけでOK。終わってから整えて保存</span></div>
+  const recordForm = `<section class="card mtg-rec"><div class="between"><b>📝 ミーティングの記録</b><span class="muted small">ミーティング中は単語だけでOK。終わってから整えて保存</span></div>
       <form class="form" data-form="mtg-record" data-id="${mt.id}" data-member="${mid}">
         <div class="seg-radio">${[['done', '完了'], ['no_show', '欠席'], ['canceled', 'キャンセル']].map(([k, l]) => `<label><input type="radio" name="mstatus" value="${k}"${(done ? mt.status : 'done') === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>
         <div class="mtg-ai"><b>Zoomの要約</b> <span class="muted small">（任意・会員には見えません）</span>
-          <p class="muted small" style="margin:2px 0 6px">面談のあとに届く Zoom の要約を貼り付けて、そのまま直せます。保存するとカルテに残ります。「まとめの下書きにする」で、会員へのまとめの欄に入れて直すこともできます。</p>
+          <p class="muted small" style="margin:2px 0 6px">ミーティングのあとに届く Zoom の要約を貼り付けて、そのまま直せます。保存するとカルテに残ります。「まとめの下書きにする」で、会員へのまとめの欄に入れて直すこともできます。</p>
           <textarea name="ai" rows="6" maxlength="${contentMax - 2000 - ZOOM_MARK.length}" placeholder="Zoomの要約をここに貼り付け（貼り付けたあと、自由に直せます）">${esc(entryAi)}</textarea>
           <div class="mtg-ai-btns"><button type="button" class="btn btn-sm btn-sub" data-action="mtg-ai-sum">↓ 会員へのまとめの下書きにする</button><span class="muted small">${(contentMax - 2000 - ZOOM_MARK.length).toLocaleString()}文字まで</span></div></div>
-        ${entry ? `<p class="notice small mtg-resave">この面談の記録は保存ずみです（${fmtShort(entry.updated_at || entry.created_at)}）。直して保存すると、カルテの同じ記録を書き換えます。</p>` : ''}
+        ${entry ? `<p class="notice small mtg-resave">このミーティングの記録は保存ずみです（${fmtShort(entry.updated_at || entry.created_at)}）。直して保存すると、カルテの同じ記録を書き換えます。</p>` : ''}
         <label>① 前回の課題・事前アンケートの確認</label><textarea name="content" rows="3" maxlength="2000">${esc(done ? entryContent : preText(mt))}</textarea>
         <label>② よくなった点</label><textarea name="changes" rows="2" maxlength="1000" placeholder="例：トップで右ひじが浮かなくなった">${ev('changes')}</textarea>
         <label>③ 今日のアドバイス <span class="muted">（課題は1つに絞る）</span></label><textarea name="issues" rows="2" maxlength="1000" placeholder="例：切り返しで上体が先に回るので、下半身から動かす">${ev('issues')}</textarea>
@@ -4390,17 +4395,17 @@ async function viewMeetingPrep(id) {
       </form></section>`;
   const preCard = modeOn ? `<section class="card mtg-pre"><div class="between"><b>📋 事前アンケート</b>${mt.pre_at ? `<span class="pill ok">回答 ${fmtShort(mt.pre_at)}</span>` : '<span class="pill warn">まだ回答がありません</span>'}</div>
       ${mt.pre_at ? PRE_QS.map(([n, label]) => (mt[n] ? `<div class="karte-row"><span>${label}</span><p class="pre">${esc(mt[n])}</p></div>` : '')).join('')
-    : `<p class="small" style="margin:6px 0">${mt.pre_reminded_at ? `${fmtShort(mt.pre_reminded_at)} にお願いを送りました。` : '前日の10時に、コンシェルジュサポートで自動でお願いが届きます（24時間を切ってから登録した面談は、1時間以内に届きます）。'}</p>
+    : `<p class="small" style="margin:6px 0">${mt.pre_reminded_at ? `${fmtShort(mt.pre_reminded_at)} にお願いを送りました。` : '前日の10時に、コンシェルジュサポートで自動でお願いが届きます（24時間を切ってから登録したミーティングは、1時間以内に届きます）。'}</p>
         ${done ? '' : '<button type="button" class="btn btn-sm btn-sub" data-action="mtg-pre-ask" data-id="' + mt.id + '" data-member="' + mid + '">今すぐお願いを送る</button>'}`}</section>
     <section class="card"><b>🗒 話すこと（準備メモ・3つまで）</b>
       <form class="form" data-form="mtg-prep" data-id="${mt.id}"${prepLegacy ? ' data-legacy="1"' : ''}><textarea name="prep_memo" rows="3" maxlength="1000" placeholder="1. 右に出る原因（切り返し）&#10;2. 前回のドリルの確認&#10;3. 次のドリルの予告">${esc(prepMemo)}</textarea>
         <button type="submit" class="btn btn-sm">メモを保存</button></form></section>` : '';
-  return header('面談モード', 'admin/meetings') + `<div class="content wide">
+  return header('ミーティングモード', 'admin/meetings') + `<div class="content wide">
     <div class="card prep-head">
       <div class="grow"><div class="muted small">${meetRange(mt)}・${mt.duration_min}分（終わりの時刻を守ってください） ${meetingPill(mt)}</div>
         <h2>${memberLink(mid, m?.name)} さん</h2>
         ${'staff_id' in mt ? `<div class="small">対応：<b>${mt.staff_id ? esc(staffName(await staffList(), mt.staff_id)) : '未定'}</b></div>` : ''}
-        <div class="muted small">${esc(planLabel(m?.plan))}${prev ? `・前回の面談 ${fmtShort(prev.scheduled_at)}（${days}日前）` : '・前回の面談の記録なし（直近30日を表示）'}</div></div>
+        <div class="muted small">${esc(planLabel(m?.plan))}${prev ? `・前回のミーティング ${fmtShort(prev.scheduled_at)}（${days}日前）` : '・前回のミーティングの記録なし（直近30日を表示）'}</div></div>
       <div class="prep-actions">
         ${mt.join_url ? `<a class="btn btn-sm btn-gold" href="${esc(mt.join_url)}" target="_blank" rel="noopener">▶ Zoomを開く</a>` : ''}
         ${'join_url' in mt ? `<button type="button" class="btn btn-sm btn-sub" data-action="meeting-move" data-id="${mt.id}" data-at="${mt.scheduled_at}" data-min="${mt.duration_min}" data-staff="${esc(mt.staff_id || '')}">${mt.join_url ? '🔗 ' : ''}日時・リンク</button>` : ''}
@@ -4438,7 +4443,7 @@ async function viewMeetingPrep(id) {
           .sort((a, b) => (a.t < b.t ? -1 : 1)).map((f) => `<div class="list-item small"><span>${f.h}</span><span class="muted">${fmtDate(f.t)}</span></div>`).join('') || '<p class="muted small" style="margin:6px 0 0">ありません</p>'}
       </section>
     </div><div class="col-side">
-      <div class="section-title" style="margin-top:0"><h2>前回の面談のまとめ</h2></div>
+      <div class="section-title" style="margin-top:0"><h2>前回のミーティングのまとめ</h2></div>
       <div class="card">${prev?.summary ? `<p class="pre" style="margin:0">${esc(prev.summary)}</p>` : '<p class="muted small" style="margin:0">記録がありません</p>'}</div>
 
       <div class="section-title"><h2>カウンセリングシート</h2><a class="muted small" href="#/admin/member/${mid}/karte">編集 ›</a></div>
@@ -4459,20 +4464,20 @@ const tplPicker = (field) => {
     ${items.length ? `<select data-tpl-for="${field}" aria-label="${TPL_FIELDS[field]}のテンプレートから挿入"><option value="">テンプレートから挿入…</option>${items.map((t) => `<option value="${t.id}">${esc(t.title)}</option>`).join('')}</select>` : ''}
     <button type="button" class="link" data-action="tpl-save" data-field="${field}">この欄の文をテンプレートに保存</button></div>`;
 };
-// 設定：プランごとの毎月の回数（動画・面談）
+// 設定：プランごとの毎月の回数（動画・ミーティング）
 async function viewQuotaSettings() {
   const rows = await sb.from('plan_quotas').select('plan, video, meeting').then((r) => (r.error ? null : r.data), () => null);
   if (!rows) return header('プランの回数', 'admin/dashboard') + '<div class="content"><div class="notice">データベースの設定（20261018000000_credits.sql）がまだのため表示できません。</div></div>' + adminNav('');
   const q = Object.fromEntries(rows.map((x) => [x.plan, x]));
   const plans = PLANS.filter((pl) => pl.credits);
   return header('プランの回数', 'admin/dashboard') + `<div class="content">
-    <p class="page-lead">プランごとに、毎月1日に付与する動画（添削）と面談の回数を決めます。保存すると、次に付与するとき（毎月1日）からこの回数になります。すでに付与した回数は変わりません。</p>
+    <p class="page-lead">プランごとに、毎月1日に付与する動画（添削）とミーティングの回数を決めます。保存すると、次に付与するとき（毎月1日）からこの回数になります。すでに付与した回数は変わりません。</p>
     <form class="card form quota-form" data-form="quotas">
-      <div class="quota-head"><span>プラン</span><span>動画</span><span>面談</span></div>
+      <div class="quota-head"><span>プラン</span><span>動画</span><span>ミーティング</span></div>
       ${plans.map((pl) => { const v = q[pl.id] || { video: pl.credits.video, meeting: pl.credits.meeting }; return `<div class="quota-row" data-plan="${pl.id}">
           <div><b>${esc(pl.name)}</b>${pl.hidden ? '<small class="muted">お客様には非表示</small>' : ''}${q[pl.id] ? '' : '<small class="warn-text">まだ保存されていません</small>'}</div>
           <label><input type="number" name="v_${pl.id}" min="0" max="20" value="${v.video}" required aria-label="${esc(pl.name)}の動画の回数"><span>回</span></label>
-          <label><input type="number" name="m_${pl.id}" min="0" max="10" value="${v.meeting}" required aria-label="${esc(pl.name)}の面談の回数"><span>回</span></label>
+          <label><input type="number" name="m_${pl.id}" min="0" max="10" value="${v.meeting}" required aria-label="${esc(pl.name)}のミーティングの回数"><span>回</span></label>
         </div>`; }).join('')}
       <button class="btn-block btn-gold" type="submit">保存する</button>
     </form>
@@ -4553,8 +4558,8 @@ async function viewHacomono() {
   </div>` + adminNav('');
 }
 
-// ---------- 画面：オンライン面談の予約（アプリの中で予約する） ----------
-// 空いている時間（毎時55分から20分）だけを出す。担当のプロ・コーチは自動で決まり、お客様には出さない
+// ---------- 画面：オンラインミーティングの予約（アプリの中で予約する） ----------
+// 空いている時間（毎時55分から20分）だけを出す。担当のコーチは自動で決まり、お客様には出さない
 // 決まり（3時間前まで・キャンセル8時間前まで・20日から翌月分・1時間1件まで・回数を使う）はデータベース側（book_meeting）で守る
 const BOOK_ON = MEETING_BOOKING_MODE === 'app';
 const jstDate = (iso) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
@@ -4574,7 +4579,7 @@ async function viewBook() {
   ]);
   const nav = staffPreview ? adminNav('') : memberNav('home');
   const back = staffPreview ? 'admin/booking' : 'home';
-  if (!slots) return header('面談を予約する', back) + '<div class="content"><div class="notice">データベースの設定（20261129000000_meeting_booking.sql）がまだのため、予約の画面を表示できません。</div></div>' + nav;
+  if (!slots) return header('ミーティングを予約する', back) + '<div class="content"><div class="notice">データベースの設定（20261129000000_meeting_booking.sql）がまだのため、予約の画面を表示できません。</div></div>' + nav;
   const cr = creditRows ? creditSummary(creditRows) : null;
   const left = cr ? cr.meeting.length : 0;
   const canBook = !staffPreview && left > 0;
@@ -4594,14 +4599,14 @@ async function viewBook() {
     if (x.reason === '予約済み') return '<td class="bk-mine">済</td>';
     return '<td class="bk-none">－</td>';
   };
-  return header('面談を予約する', back) + `<div class="content book">
+  return header('ミーティングを予約する', back) + `<div class="content book">
     ${staffPreview ? '<div class="notice">スタッフ用の確認表示です（お客様に見える画面と同じです。スタッフのアカウントでは予約できません）。</div>' : ''}
     ${!staffPreview ? `<section class="card book-head">
-      <div class="between"><b>オンライン面談（Zoom・20分）</b><span class="pill ${left ? 'ok' : 'warn'}">残り ${left}回</span></div>
+      <div class="between"><b>オンラインミーティング（Zoom・20分）</b><span class="pill ${left ? 'ok' : 'warn'}">残り ${left}回</span></div>
       ${left && cr ? `<p class="small muted" style="margin:4px 0 0">${expiryText(cr.meeting)}</p>` : ''}
-      ${!left ? '<p class="small" style="margin:6px 0 0">面談の回数が残っていません。追加するときは、<a href="#/concierge">コンシェルジュサポート</a>からご連絡ください。</p>' : ''}
+      ${!left ? '<p class="small" style="margin:6px 0 0">ミーティングの回数が残っていません。追加するときは、<a href="#/concierge">コンシェルジュサポート</a>からご連絡ください。</p>' : ''}
     </section>` : ''}
-    ${mine.length ? `<section class="card"><h2>予約中の面談</h2>${mine.map((m) => `<div class="book-mine">
+    ${mine.length ? `<section class="card"><h2>予約中のミーティング</h2>${mine.map((m) => `<div class="book-mine">
         <div><b>${esc(dayLabel(jstDate(m.scheduled_at)))} ${esc(slotRange(m.scheduled_at))}</b><br><small class="muted">キャンセルは開始の8時間前まで（それより後は回数を使います）</small></div>
         <button type="button" class="btn btn-sm btn-sub" data-action="book-cancel" data-id="${m.id}" data-at="${esc(m.scheduled_at)}">キャンセル</button></div>`).join('')}</section>` : ''}
     <section class="card bk-card">
@@ -4611,19 +4616,19 @@ async function viewBook() {
         <button type="button" class="bk-nav" data-action="book-week" data-dir="1"${state.bookWeek < weeks - 1 ? '' : ' disabled'} aria-label="次の期間">›</button></div>
       <div class="bk-wrap"><table class="bk-grid"><thead><tr><th></th>${week.map((d, i) => `<th class="${wd(d) === 0 ? 'sun' : wd(d) === 6 ? 'sat' : ''}${d === from ? ' today' : ''}">${i === 0 || d.endsWith('-01') ? `<i class="bk-m">${Number(d.slice(5, 7))}/</i>` : ''}${Number(d.slice(8))}<small>${WEEK[wd(d)]}</small></th>`).join('')}</tr></thead>
         <tbody>${times.map((t) => `<tr><th>${t}</th>${week.map((d) => cell(d, t)).join('')}</tr>`).join('')}</tbody></table></div>
-      <p class="small muted bk-legend">横にスライドすると先の日にちが見られます<br>○ 予約できる　－ 予約できない　済 予約済み　／ 面談は表示の時刻から20分</p>`
+      <p class="small muted bk-legend">横にスライドすると先の日にちが見られます<br>○ 予約できる　－ 予約できない　済 予約済み　／ ミーティングは表示の時刻から20分</p>`
       : '<p class="muted small">いまは予約できる日がありません。</p>'}
     </section>
     <ul class="small muted book-rules">
-      <li>面談は毎時55分から20分です（例：18:55〜19:15）。担当のプロ・コーチは自動で決まります</li>
+      <li>ミーティングは毎時55分から20分です（例：18:55〜19:15）。担当のコーチは自動で決まります</li>
       <li>予約は開始の3時間前まで。キャンセルは8時間前まで（それより後は回数を使います）</li>
       <li>毎月20日から、翌月末までの分を予約できます</li>
-      <li>予約すると、面談の回数を1回使います</li>
+      <li>予約すると、ミーティングの回数を1回使います</li>
     </ul>
   </div>` + nav;
 }
 
-// スタッフ：オンライン面談の受付設定（受け付ける時間・担当できるスタッフ）
+// スタッフ：オンラインミーティングの受付設定（受け付ける時間・担当できるスタッフ）
 const BOOK_HOURS = Array.from({ length: 14 }, (_, i) => `${String(i + 8).padStart(2, '0')}:55`); // 8:55〜21:55
 async function viewBookingSettings() {
   const [hours, staff, settings, avail, lastRun] = await Promise.all([
@@ -4636,12 +4641,12 @@ async function viewBookingSettings() {
   ]);
   const shiftReady = avail !== null;
   const fromHaco = !!avail?.length;
-  if (!hours) return header('オンライン面談の受付', 'admin/meetings') + '<div class="content"><div class="notice">データベースの設定（20261129000000_meeting_booking.sql）がまだのため表示できません。</div></div>' + adminNav('');
+  if (!hours) return header('オンラインミーティングの受付', 'admin/meetings') + '<div class="content"><div class="notice">データベースの設定（20261129000000_meeting_booking.sql）がまだのため表示できません。</div></div>' + adminNav('');
   const on = new Set(hours.map((h) => `${h.weekday}-${String(h.start_time).slice(0, 5)}`));
   const st = new Map(settings.map((x) => [x.staff_id, x]));
   const order = [1, 2, 3, 4, 5, 6, 0];
-  return header('オンライン面談の受付', 'admin/meetings') + `<div class="content">
-    <p class="page-lead">オンライン面談を担当できるスタッフと、受け付ける時間を決めます。担当は、予約が入ったときに空いているスタッフから自動で決まります（1人1時間に1件まで）。${BOOK_ON ? '' : '<br><b>いまは「面談を予約する」で hacomono を開く設定です。</b>アプリでの予約は、hacomono とつないでから切り替えます（下の「お客様の画面を確認」で見た目を確かめられます）。'}</p>
+  return header('オンラインミーティングの受付', 'admin/meetings') + `<div class="content">
+    <p class="page-lead">オンラインミーティングを担当できるスタッフと、受け付ける時間を決めます。担当は、予約が入ったときに空いているスタッフから自動で決まります（1人1時間に1件まで）。${BOOK_ON ? '' : '<br><b>いまは「ミーティングを予約する」で hacomono を開く設定です。</b>アプリでの予約は、hacomono とつないでから切り替えます（下の「お客様の画面を確認」で見た目を確かめられます）。'}</p>
     ${shiftReady ? `<section class="card bk-source">
       <h2>受け付ける時間は hacomono のシフトから</h2>
       <p class="small">hacomono のスタッフシフトで、コーチA・B のどちらかが出勤していて、予約が入っていない時間（毎時55分から20分）を、自動で受付時間にします。店舗の予約が A・B とも入っている時間は受け付けません。</p>
@@ -4757,7 +4762,7 @@ const DIAG_TAGS = ['スライス', 'フック', 'プッシュ', '引っかけ', 
   'アドレス・構え', 'グリップ', 'テークバック', 'トップの形', '切り返し', 'ダウンスイング', 'インパクト', 'フォロー・フィニッシュ', '体重移動', '体の回転', '手打ち', 'リズム・テンポ',
   'アプローチ', 'バンカー', 'パター', 'コースマネジメント'];
 const RATINGS = [[3, '👍', '役に立った'], [2, '🙂', 'まあまあ'], [1, '🤔', 'わかりにくい']];
-// 月の料金。売上の見込みの計算だけに使う（面談1回6,000円・添削1本5,500円で計算）。
+// 月の料金。売上の見込みの計算だけに使う（ミーティング1回6,000円・添削1本5,500円で計算）。
 // 6・9・12か月上達プログラム（UCAN）は一括の料金を月数で割った額（案の料金）
 const PLAN_MONTHLY_YEN = { UME: 11500, TAKE: 16500, MATSU: 22000, KIWAMI: 26000, SUBSCRIPTION: 22000, YOUCAN6: 6000, YOUCAN9: 5500, YOUCAN: 5000 };
 const optLabel = (key, v) => SURVEY_OPTS[key]?.find(([k]) => k === v)?.[1] || '';
@@ -5225,15 +5230,15 @@ async function viewStats() {
 
     ${sec('売上の見込み', '今の契約から計算（料金は仮）')}
     <div class="rp-grid">${tile('契約中', active.length, '名')}${tile('月の売上の見込み', mrr ? yen(mrr) : null)}${tile('1人あたり', active.length && mrr ? yen(mrr / active.length) : null)}</div>
-    <div class="card st-card"><h3>プラン別の人数</h3>${bars(planRows, { unit: '名' })}<p class="muted small">12か月上達プログラムは 88,000円 ÷ 10か月 で月あたりに直しています。追加の動画・面談（都度払い）は入っていません。</p></div>
+    <div class="card st-card"><h3>プラン別の人数</h3>${bars(planRows, { unit: '名' })}<p class="muted small">12か月上達プログラムは 88,000円 ÷ 10か月 で月あたりに直しています。追加の動画・ミーティング（都度払い）は入っていません。</p></div>
 
     ${sec('継続', '契約の開始・終了の記録から計算')}
     <div class="rp-grid">${tile('平均の在籍期間', avgTenureAll != null ? Math.round(avgTenureAll * 10) / 10 : null, 'か月', '今も続けている人を含む')}${tile('辞めた人の在籍期間', avgTenureEnded != null ? Math.round(avgTenureEnded * 10) / 10 : null, 'か月', `${rangeLabel}に辞めた ${ended.length}名の平均`)}</div>
-    <div class="card st-card"><h3>何か月目で辞めたか</h3>${bars(tenureRows, { unit: '名', empty: 'この期間に辞めた人はいません' })}<p class="muted small">辞める人が多い月の前に、面談やお祝いで声をかけるのが効果的です。</p></div>
+    <div class="card st-card"><h3>何か月目で辞めたか</h3>${bars(tenureRows, { unit: '名', empty: 'この期間に辞めた人はいません' })}<p class="muted small">辞める人が多い月の前に、ミーティングやお祝いで声をかけるのが効果的です。</p></div>
 
-    ${sec('動画・面談の権利の消化', `${rangeLabel}に付与された権利`)}
-    <div class="st-two">${creditBlock('動画の権利', cv)}${creditBlock('面談の権利', cm)}</div>
-    ${firstFree.length ? `<p class="small">初回無料面談は、付与から平均 <b>${Math.round(firstFreeDays)}日</b> で使われています（${firstFree.length}名）。</p>` : ''}
+    ${sec('動画・ミーティングの権利の消化', `${rangeLabel}に付与された権利`)}
+    <div class="st-two">${creditBlock('動画の権利', cv)}${creditBlock('ミーティングの権利', cm)}</div>
+    ${firstFree.length ? `<p class="small">初回無料ミーティングは、付与から平均 <b>${Math.round(firstFreeDays)}日</b> で使われています（${firstFree.length}名）。</p>` : ''}
 
     ${sec('スコアの伸び', '18ホールを4回以上記録した会員')}
     <div class="rp-grid">${tile('対象の会員', growth.length, '名')}${tile('平均で縮んだ打数', avgGrowth != null ? Math.round(avgGrowth * 10) / 10 : null, '打', '最初の数回と最近の数回の平均を比較')}${tile('スコアが縮んだ人', growth.length ? Math.round(improved / growth.length * 100) : null, '%', `${improved}名`)}</div>
@@ -5382,7 +5387,7 @@ async function viewReport(ym) {
       ${card('送ったレッスン', c.lessons, '件', 'lessons', '件')}
       ${card('レッスンの既読率', c.readRate, '%', 'readRate', 'pt')}
     </div>
-    <div class="section-title"><h2>面談</h2></div>
+    <div class="section-title"><h2>ミーティング</h2></div>
     <div class="rp-grid">
       ${card('実施', c.done, '回', 'done', '回')}
       ${card('欠席', c.noShow, '回', 'noShow', '回', 'down')}
@@ -5670,6 +5675,7 @@ async function render() {
     }
 
     if (r[0] === 'help') { paint(viewHelp(r[1])); return; }
+    if (r[0] === 'install') return paint(viewInstall());
     if (!isActive(p)) {
       // 利用期限が切れた会員：これまでのレッスンとコンシェルジュサポートは見られるようにする（問い合わせ・見返しのため）
       if (isExpired(p) && ['history', 'lesson', 'concierge'].includes(r[0])) {
@@ -5764,7 +5770,7 @@ function toLogin() {
 }
 
 const actions = {
-  // 面談のまとめ：日付のタブ・前へ／次への切り替え
+  // ミーティングのまとめ：日付のタブ・前へ／次への切り替え
   'mh-go': (el) => {
     const i = Number(el.dataset.i);
     const panels = [...document.querySelectorAll('.mh-panel')];
@@ -5925,25 +5931,25 @@ const actions = {
     const at = el.dataset.at;
     const ok = await confirmDialog({
       title: 'この時間で予約しますか？',
-      body: `<p><b>${esc(dayLabel(jstDate(at)))} ${esc(slotRange(at))}</b>（Zoom・20分）</p><p class="small">面談の回数を1回使います。キャンセルは開始の8時間前まで（それより後は回数を使います）。</p>`,
+      body: `<p><b>${esc(dayLabel(jstDate(at)))} ${esc(slotRange(at))}</b>（Zoom・20分）</p><p class="small">ミーティングの回数を1回使います。キャンセルは開始の8時間前まで（それより後は回数を使います）。</p>`,
       ok: '予約する',
     });
     if (!ok) return;
     const { error } = await sb.rpc('book_meeting', { p_at: at });
-    if (error) { toast(error.message || '予約できませんでした', true); return render(); }
-    toast('予約しました。マイページの「次回の面談」に表示されます');
+    if (error) { toast(String(error.message || '予約できませんでした').replaceAll('面談', 'ミーティング'), true); return render(); }
+    toast('予約しました。ホームの「次回のミーティング」に表示されます');
     go('home');
   },
   'book-cancel': async (el) => {
     const late = new Date(el.dataset.at).getTime() - Date.now() < 8 * 3600000;
     const ok = await confirmDialog({
       title: '予約をキャンセルしますか？',
-      body: late ? '<p>開始まで8時間を切っているため、<b>面談の回数は戻りません</b>。</p>' : '<p>面談の回数は戻ります。</p>',
+      body: late ? '<p>開始まで8時間を切っているため、<b>ミーティングの回数は戻りません</b>。</p>' : '<p>ミーティングの回数は戻ります。</p>',
       ok: 'キャンセルする', cancel: 'やめる',
     });
     if (!ok) return;
     const { data, error } = await sb.rpc('cancel_my_meeting', { p_id: el.dataset.id });
-    if (error) return toast(error.message || 'キャンセルできませんでした', true);
+    if (error) return toast(String(error.message || 'キャンセルできませんでした').replaceAll('面談', 'ミーティング'), true);
     toast(data === 'late' ? 'キャンセルしました（回数は使ったままです）' : 'キャンセルしました（回数は戻りました）');
     render();
   },
@@ -6178,7 +6184,7 @@ const actions = {
     toast('完了をリセットしました'); render();
   },
   'inbox-filter': (el) => { local.set('atg-inbox-filter', el.dataset.filter); render(); },
-  // 面談モード：ドリルの候補を「次の練習」に入れる
+  // ミーティングモード：ドリルの候補を「次の練習」に入れる
   'mtg-drill': (el) => {
     const ta = el.closest('form')?.drills; if (!ta) return;
     ta.value = ta.value.trim() ? `${ta.value.trim()}\n・${el.dataset.title}` : `・${el.dataset.title}`;
@@ -6195,7 +6201,7 @@ const actions = {
     const f = el.closest('form'); f.summary.value = mtgSummary(f); f.summary.dataset.auto = '1';
   },
   'mtg-pre-ask': async (el) => {
-    const msg = { member_id: el.dataset.member, from_staff: true, body: 'オンライン面談の前に、事前アンケートへのご回答をお願いします。\nホームの「次回の面談」から3分ほどで答えられます。最新のスイング動画もお送りいただくと、面談でより詳しくお話しできます。' };
+    const msg = { member_id: el.dataset.member, from_staff: true, body: 'オンラインミーティングの前に、事前アンケートへのご回答をお願いします。\nホームの「次回のミーティング」から3分ほどで答えられます。最新のスイング動画もお送りいただくと、ミーティングでより詳しくお話しできます。' };
     let r = await sb.from('concierge_messages').insert({ ...msg, is_auto: true });
     if (r.error) r = await sb.from('concierge_messages').insert(msg);
     if (r.error) throw new Error('送れませんでした（コンシェルジュサポートのデータベースの設定を確認してください）');
@@ -6235,7 +6241,7 @@ const actions = {
         <div class="grid"><div><label>日付</label><input name="date" type="date" value="${d}" required></div>
           <div><label>開始時刻 <span class="muted">（:55 開始・20分）</span></label><input name="time" type="time" value="${t}" step="300" required></div></div>
         <label>時間（分）</label><input name="duration_min" type="number" min="5" max="180" value="${MEETING_MIN}" required>
-        ${staffOn ? `<label>対応するプロ・コーチ</label><select name="staff_id" data-zoom-staff>${staffOptions(staff, state.profile.id)}</select>` : ''}
+        ${staffOn ? `<label>対応するコーチ</label><select name="staff_id" data-zoom-staff>${staffOptions(staff, state.profile.id)}</select>` : ''}
         <label>支払い方法</label>
         <select name="pay_type" data-pay-type>${payTypeOptions(null)}</select>
         <p class="muted small" data-pay-hint style="margin:4px 0 0"></p>
@@ -6246,7 +6252,7 @@ const actions = {
         refreshPayType(wrap);
         if (!linkOn || !staffOn) return;
         fillZoomFromStaff(wrap, zoom, true);
-        // プロ・コーチのZoomが未登録なら、この端末で前に使ったリンクを入れておく
+        // コーチのZoomが未登録なら、この端末で前に使ったリンクを入れておく
         const url = wrap.querySelector('[name="join_url"]');
         if (url && !url.value) url.value = local.get(MEET_URL_KEY) || '';
         wrap.querySelector('[data-zoom-staff]')?.addEventListener('change', () => fillZoomFromStaff(wrap, zoom));
@@ -6260,20 +6266,20 @@ const actions = {
     if (staffOn) row.staff_id = v.staff_id || null;
     if (linkOn) Object.assign(row, meetLinkRow(v));
     await must(sb.from('meetings').insert(row));
-    toast(`${fmtShort(at.toISOString())} の面談を登録しました`); render();
+    toast(`${fmtShort(at.toISOString())} のミーティングを登録しました`); render();
   },
   'meeting-paid': async (el) => {
-    if (!(await confirmDialog({ title: 'この面談を「支払い済み」にしますか？', body: '<p>都度払いのお支払いを確認したら押してください。</p>', ok: '支払い済みにする' }))) return;
+    if (!(await confirmDialog({ title: 'このミーティングを「支払い済み」にしますか？', body: '<p>都度払いのお支払いを確認したら押してください。</p>', ok: '支払い済みにする' }))) return;
     await must(sb.from('meetings').update({ pay_type: 'paid' }).eq('id', el.dataset.id));
     toast('支払い済みにしました'); render();
   },
   'credit-grant-month': async (el) => {
-    if (!(await confirmDialog({ title: '今月分の権利を付与しますか？', body: '<p>プランで決まった回数（動画・面談）を今月分として付与します。有効期限は翌月末です。</p>', ok: '付与する' }))) return;
+    if (!(await confirmDialog({ title: '今月分の権利を付与しますか？', body: '<p>プランで決まった回数（動画・ミーティング）を今月分として付与します。有効期限は翌月末です。</p>', ok: '付与する' }))) return;
     await must(sb.rpc('admin_grant_month', { p_member: el.dataset.member }));
     toast('今月分の権利を付与しました'); render();
   },
   'credit-add': async (el) => {
-    const label = el.dataset.kind === 'video' ? '動画' : '面談';
+    const label = el.dataset.kind === 'video' ? '動画' : 'ミーティング';
     const v = await confirmDialog({
       title: `${label}の権利を1回追加`,
       body: `<p>都度購入などで追加する分です。有効期限は翌月末です。</p>
@@ -6288,7 +6294,7 @@ const actions = {
   'credit-gift': async (el) => {
     const v = await confirmDialog({
       title: '動画1回を無料で付与',
-      body: `<p><b>${esc(el.dataset.name)}</b>さんに、動画を送る権利を1回、無料で付与します。有効期限は翌月末です。</p>
+      body: `<p><b>${esc(el.dataset.name)}</b>さんに、動画の添削の回数を1回、無料で付与します。有効期限は翌月末です。</p>
         <div class="form modal-form"><label>理由</label>
           <select name="reason">${GIFT_REASONS.map(([l]) => `<option>${esc(l)}</option>`).join('')}</select>
           <label>くわしく <span class="muted">（任意・会員の権利の明細にも表示されます）</span></label>
@@ -6318,14 +6324,14 @@ const actions = {
     const linkOn = !!cur && 'join_url' in cur;
     const fallback = zoom.get(el.dataset.staff || '')?.zoom_url || local.get(MEET_URL_KEY) || '';
     const v = await confirmDialog({
-      title: '面談の日時・対応者・参加リンク',
+      title: 'ミーティングの日時・対応者・参加リンク',
       body: `<div class="form modal-form"><div class="grid"><div><label>日付</label><input name="date" type="date" value="${d}" required></div>
         <div><label>開始時刻</label><input name="time" type="time" value="${t}" step="300" required></div></div>
         <label>時間（分）</label><input name="duration_min" type="number" min="5" max="180" value="${esc(el.dataset.min || MEETING_MIN)}" required>
-        ${staffOn ? `<label>対応するプロ・コーチ</label><select name="staff_id" data-zoom-staff>${staffOptions(staff, el.dataset.staff || '')}</select>` : ''}
+        ${staffOn ? `<label>対応するコーチ</label><select name="staff_id" data-zoom-staff>${staffOptions(staff, el.dataset.staff || '')}</select>` : ''}
         ${linkOn ? meetLinkFields(cur.join_url || fallback, cur.join_info || (cur.join_url ? '' : zoom.get(el.dataset.staff || '')?.zoom_note || '')) : ''}</div>`,
       ok: '変更する',
-      // プロ・コーチを変えたら、その人のZoomに入れ替える
+      // コーチを変えたら、その人のZoomに入れ替える
       onOpen: (wrap) => { if (linkOn && staffOn) wrap.querySelector('[data-zoom-staff]')?.addEventListener('change', () => fillZoomFromStaff(wrap, zoom, true)); },
     });
     if (!v) return;
@@ -6342,20 +6348,20 @@ const actions = {
   },
   'meeting-status': async (el) => {
     const label = { canceled: 'キャンセル', no_show: '欠席' }[el.dataset.status];
-    if (!(await confirmDialog({ title: `この面談を「${label}」にしますか？`, body: '<p>あとから面談モードの「面談の記録」で変更できます。</p>', ok: `${label}にする` }))) return;
+    if (!(await confirmDialog({ title: `このミーティングを「${label}」にしますか？`, body: '<p>あとからミーティングモードの「ミーティングの記録」で変更できます。</p>', ok: `${label}にする` }))) return;
     await must(sb.from('meetings').update({ status: el.dataset.status }).eq('id', el.dataset.id));
     toast(`${label}にしました`); render();
   },
   'meeting-done': async (el) => {
     const m = await must(sb.from('meetings').select('id, member_id, scheduled_at, status, summary, profiles!member_id(name)').eq('id', el.dataset.id).single());
     const v = await confirmDialog({
-      title: '面談の結果',
+      title: 'ミーティングの結果',
       body: `<p class="muted small" style="margin:0 0 6px">${esc(m.profiles?.name || '')}さん・${fmtShort(m.scheduled_at)}</p>
         <div class="form modal-form">
         <label>結果</label><div class="seg-radio">
           ${[['done', '完了'], ['no_show', '欠席'], ['canceled', 'キャンセル']].map(([k, l]) => `<label><input type="radio" name="status_${m.id}" value="${k}"${(m.status === 'scheduled' ? 'done' : m.status) === k ? ' checked' : ''} data-status-radio><span>${l}</span></label>`).join('')}</div>
         <input type="hidden" name="status" value="${m.status === 'scheduled' ? 'done' : m.status}">
-        <label>面談のまとめ <span class="muted">（会員のホームに表示されます）</span></label>
+        <label>ミーティングのまとめ <span class="muted">（会員のホームに表示されます）</span></label>
         <textarea name="summary" rows="4" maxlength="2000" placeholder="例：切り返しのタイミングを確認。来月はインパクトの形に取り組む">${esc(m.summary || '')}</textarea>
         <label>担当者メモ <span class="muted">（会員には見えません・任意）</span></label>
         <textarea name="note" rows="2" maxlength="2000" placeholder="例：腰に違和感あり。次回まで様子を見る"></textarea>
@@ -6364,8 +6370,8 @@ const actions = {
     });
     if (!v) return;
     await must(sb.from('meetings').update({ status: v.status, summary: v.summary.trim() }).eq('id', m.id));
-    if (v.note.trim()) await must(sb.from('staff_notes').insert({ member_id: m.member_id, body: `【面談 ${fmtShort(m.scheduled_at)}】${v.note.trim()}` }));
-    toast('面談の結果を保存しました'); render();
+    if (v.note.trim()) await must(sb.from('staff_notes').insert({ member_id: m.member_id, body: `【ミーティング ${fmtShort(m.scheduled_at)}】${v.note.trim()}` }));
+    toast('ミーティングの結果を保存しました'); render();
   },
   'celebrate-thanks': async () => {
     await sb.rpc('mark_celebrations_seen').then(() => {}, () => {});
@@ -6418,7 +6424,7 @@ const actions = {
     }
     const cs = planCredits(p.plan) ? creditSummary(await loadCredits(p.id)) : null;
     const lost = [
-      cs && (cs.video.length || cs.meeting.length) ? `残っている権利（動画${cs.video.length}回・面談${cs.meeting.length}回）` : '',
+      cs && (cs.video.length || cs.meeting.length) ? `残っている権利（動画${cs.video.length}回・ミーティング${cs.meeting.length}回）` : '',
       p.access_until && p.access_until >= today() ? `利用期限（${fmtDate(p.access_until)}）までの残りの期間` : '',
       p.cancel_at ? `${fmtDate(p.cancel_at)} までの残りの利用期間` : '',
     ].filter(Boolean);
@@ -6567,7 +6573,7 @@ const actions = {
       box.querySelector(`[data-day="${t}"]`)?.classList.toggle('on', on);
       box.querySelector('.pl-count').textContent = box.querySelectorAll('.pl-days i.on').length;
       el.setAttribute('aria-pressed', String(on));
-      el.textContent = on ? '✓ 今日は練習済み' : '今日練習した';
+      el.textContent = on ? '✓ 今日は練習済み' : '✓ 今日練習した';
       el.classList.toggle('btn-gold', !on); el.classList.toggle('btn-sub', on);
       if (on) { toast('ナイス練習！記録しました⛳'); checkNewBadges(); }
     } catch (e) { toast('記録できませんでした', true); }
@@ -6824,7 +6830,7 @@ const forms = {
     }
     toast(note); render();
   },
-  // スタッフのZoomの部屋（面談を登録するとき、このプロ・コーチを選ぶと参加リンクに入る）
+  // スタッフのZoomの部屋（ミーティングを登録するとき、このコーチを選ぶと参加リンクに入る）
   'staff-zoom': async (f) => {
     let url = f.zoom_url.value.trim();
     if (url && !/^https?:\/\//i.test(url) && /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(url)) url = `https://${url}`;
@@ -6837,7 +6843,7 @@ const forms = {
   'cc-open': async (f) => { if (f.member_id.value) go(`admin/concierge/${f.member_id.value}`); },
   'meeting-pre': async (f) => {
     await must(sb.rpc('submit_meeting_pre', { p_meeting: f.dataset.id, p_done: f.pre_done.value.trim(), p_trouble: f.pre_trouble.value.trim(), p_ask: f.pre_ask.value.trim() }));
-    toast('事前アンケートを送りました。面談でお待ちしています'); go('home');
+    toast('事前アンケートを送りました。ミーティングでお待ちしています'); go('home');
   },
   'mtg-prep': async (f) => {
     const memo = f.prep_memo.value.trim();
@@ -6852,7 +6858,7 @@ const forms = {
     const mt = await must(sb.from('meetings').select('*').eq('id', f.dataset.id).single());
     if (status !== 'done') {
       await must(sb.from('meetings').update({ status }).eq('id', f.dataset.id));
-      if (v('memo')) await must(sb.from('staff_notes').insert({ member_id: member, body: `【面談 ${fmtShort(mt.scheduled_at)}】${v('memo')}` }));
+      if (v('memo')) await must(sb.from('staff_notes').insert({ member_id: member, body: `【ミーティング ${fmtShort(mt.scheduled_at)}】${v('memo')}` }));
       toast(status === 'no_show' ? '欠席として保存しました' : 'キャンセルとして保存しました'); render(); return;
     }
     if (!v('summary')) throw new Error('会員へのまとめを入れてください（①〜⑤を書くと自動で作られます）');
@@ -6860,7 +6866,7 @@ const forms = {
     const ai = v('ai');
     const linkOn = 'chart_entry_id' in mt;
     const max = linkOn ? CHART_CONTENT_MAX : CHART_CONTENT_MAX_OLD;
-    let content = `${v('content') || '面談'}${ai ? `${ZOOM_MARK}${ai}` : ''}`;
+    let content = `${v('content') || 'ミーティング'}${ai ? `${ZOOM_MARK}${ai}` : ''}`;
     if (content.length > max) {
       const ok = await confirmDialog({
         title: '記録が長すぎます',
@@ -6887,17 +6893,17 @@ const forms = {
       if (r.error) r = await sb.from('chart_entries').insert({ ...row, content: [content, v('changes') && `よくなった点：${v('changes')}`, v('memo') && `メモ：${v('memo')}`].filter(Boolean).join('\n').slice(0, max) }).select('id').single();
       if (r.error) {
         const txt = [v('content'), ai && `Zoomの要約：${ai}`, v('changes') && `よくなった点：${v('changes')}`, v('issues') && `アドバイス：${v('issues')}`, v('drills') && `ドリル：${v('drills')}`, v('next_action') && `次回：${v('next_action')}`, v('memo') && `メモ：${v('memo')}`].filter(Boolean).join('\n');
-        if (txt) await must(sb.from('staff_notes').insert({ member_id: member, body: `【面談 ${fmtShort(mt.scheduled_at)}】${txt}`.slice(0, 2000) }));
+        if (txt) await must(sb.from('staff_notes').insert({ member_id: member, body: `【ミーティング ${fmtShort(mt.scheduled_at)}】${txt}`.slice(0, 2000) }));
       } else entryId = r.data?.id || null;
       if (entryId && linkOn) await must(sb.from('meetings').update({ chart_entry_id: entryId }).eq('id', f.dataset.id));
     }
     if (f.notify?.checked) {
-      const msg = { member_id: member, from_staff: true, body: '本日はオンライン面談ありがとうございました。\nホームの「前回の面談のまとめ」に、今日のポイントと次の練習を載せました。次の動画もお待ちしています。' };
+      const msg = { member_id: member, from_staff: true, body: '本日はオンラインミーティングありがとうございました。\nホームの「前回のミーティングのまとめ」に、今日のポイントと次の練習を載せました。次の動画もお待ちしています。' };
       // 自動の連絡として送る（お返事待ちの判定に数えない）。データベースの更新前は、しるしなしで送る
       const r = await sb.from('concierge_messages').insert({ ...msg, is_auto: true }).then((x) => x, (e) => ({ error: e }));
       if (r.error) await sb.from('concierge_messages').insert(msg).then(() => {}, () => {});
     }
-    toast(mt.status === 'done' ? '面談の記録を書き換えました' : '面談の記録を保存しました'); render();
+    toast(mt.status === 'done' ? 'ミーティングの記録を書き換えました' : 'ミーティングの記録を保存しました'); render();
   },
   login: async (f) => {
     unlockAudio();
@@ -6916,7 +6922,7 @@ const forms = {
     }
     local.set(LAST_EMAIL_KEY, f.email.value.trim());
     // ログインのあとはオープニング動画が流れるので、カップインの音は鳴らさない
-    // 撮影画面から来てログインした場合は、そのままマイページへ
+    // 撮影画面から来てログインした場合は、そのままホームへ
     if (getRoute()[0] === 'continue') history.replaceState(null, '', `${location.pathname}#/home`);
   },
   'ad-spend': async (f) => {
@@ -7222,7 +7228,7 @@ const forms = {
     const rows = [...f.querySelectorAll('.quota-row')].map((row) => {
       const plan = row.dataset.plan;
       const video = Number(f.elements[`v_${plan}`].value); const meeting = Number(f.elements[`m_${plan}`].value);
-      if (!(video >= 0 && video <= 20 && meeting >= 0 && meeting <= 10)) throw new Error('動画は0〜20回、面談は0〜10回で入れてください');
+      if (!(video >= 0 && video <= 20 && meeting >= 0 && meeting <= 10)) throw new Error('動画は0〜20回、ミーティングは0〜10回で入れてください');
       return { plan, video, meeting };
     });
     await must(sb.from('plan_quotas').upsert(rows));
