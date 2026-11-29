@@ -2417,3 +2417,7 @@ body.rec-open{overflow:hidden}
 .bk-grid thead th:first-child { background: var(--paper-2); }
 .bk-grid .bk-m { font-style: normal; font-size: 11px; }
 .bk-source .pill { margin-right: 6px; } details.card > summary { cursor: pointer; list-style: revert; }
+.hero-home{position:relative}
+.hero-home .hh-top{padding-right:84px}
+.hh-date{position:absolute;top:24px;right:22px;line-height:24px;font-family:var(--serif);font-size:15px;font-weight:600;color:var(--gold-2);letter-spacing:.04em;white-space:nowrap}
+.hh-date small{font-size:11.5px;font-weight:400;color:var(--on-dark-muted)}
