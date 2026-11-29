@@ -42,11 +42,11 @@ function firstPage(icon) {
 
   <h2 class="help-h"><span class="help-num">3</span>まずはこの順番で</h2>
   <ol class="help-check">
+    <li><b>はじめての面談（無料）を予約する</b><small>ホームの「面談を予約する」から（LINEの予約と同じhacomonoの画面が開きます）。Zoomで担当のコーチと20分話して、目標と練習の進め方を決めます。<a href="#/help/zoom">Zoomの入り方</a></small></li>
     <li><b>Myクラブを登録する</b><small>メニュー →「アカウント」で、持っているクラブを選びます（持っていなくてもOK）</small></li>
     <li><b>動画を1本送ってみる</b><small>「撮影・提出」から。撮る向きは正面か後方。撮り方は「図解で見る」の「撮影の向き」を参考に</small></li>
     <li><b>レッスンを見る</b><small>コーチから届くとメールでお知らせ。「レッスン」に <span class="new-badge">NEW</span> が付きます</small></li>
     <li><b>練習してチェックする</b><small>レッスンの「次回までの練習」や毎月のドリルを練習したら、タップして記録します</small></li>
-    <li><b>面談を予約する</b><small>ホームの「面談を予約する」から（LINEの予約と同じhacomonoの画面が開きます）。Zoomでコーチと20分話せます。<a href="#/help/zoom">Zoomの入り方</a></small></li>
   </ol>
 
   <h2 class="help-h"><span class="help-num">4</span>ゴルフの基本（3分で分かる）</h2>
@@ -81,7 +81,7 @@ function zoomPage() {
   </section>
   <ol class="help-check zoom-steps">
     <li><b>Zoomのアプリを入れておく</b><small>スマホの「App Store」（iPhone）か「Google Play」（Android）で「Zoom」と探して入れます（無料）。パソコンの場合は、リンクを押すと案内が出ます</small></li>
-    <li><b>予約の時刻の少し前に、案内のリンクを押す</b><small>面談の10分前になると、ホームのいちばん上に「▶ 面談に参加する」が出ます。押すとZoomが開きます</small></li>
+    <li><b>予約の時刻の少し前に、案内のリンクを押す</b><small>面談の5分前になると、ホームのいちばん上に「▶ 面談に参加する」が出ます。押すとZoomが開きます</small></li>
     <li><b>Zoomのアカウントは作らなくてOK</b><small>「サインイン」や「サインアップ」は不要です。名前を聞かれたら、ご自分のお名前を入れてください</small></li>
     <li><b>マイクとカメラを確かめる</b><small>「マイクの使用を許可」「カメラの使用を許可」と出たら「許可」を押します。声が届かないときは、画面の下のマイクのマークに斜線が入っていないか確かめてください</small></li>
   </ol>

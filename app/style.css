@@ -2421,3 +2421,33 @@ body.rec-open{overflow:hidden}
 .hero-home .hh-top{padding-right:84px}
 .hh-date{position:absolute;top:24px;right:22px;line-height:24px;font-family:var(--serif);font-size:15px;font-weight:600;color:var(--gold-2);letter-spacing:.04em;white-space:nowrap}
 .hh-date small{font-size:11.5px;font-weight:400;color:var(--on-dark-muted)}
+
+/* 次にやること：スマホではボタンを下に回し、説明を折り返す（文字が大きい設定でも崩れないように） */
+@media (max-width: 560px) {
+  .next-action { flex-wrap: wrap; row-gap: 10px; }
+  .next-action .na-body small { white-space: normal; overflow: visible; }
+  .next-action .na-btn { flex: 1 0 100%; text-align: center; padding: 10px 14px; }
+}
+.pl-days i{cursor:default;pointer-events:none}
+.pl-today{margin-top:10px}
+
+/* 押す場所を大きく（指で押しやすいように最低44px） */
+.drill-btn{min-height:44px;padding:4px 0}
+.drill .drill-btn .n{width:32px;height:32px}
+.check{width:32px;height:32px}
+.rmp-btn,.rmp-undo,.rmp-cal{min-height:44px}
+/* 文中のリンクは、行の間隔を変えずに、押せる範囲だけ上下に広げる */
+.content p a:not(.btn),.content li a:not(.btn):not(.list-item),.content small a:not(.btn),.notice a:not(.btn){padding:12px 2px;margin:-12px -2px;-webkit-tap-highlight-color:rgba(200,169,106,.2)}
+
+/* 新規登録：入力欄がすぐ見えるように、撮影の案内は小さく、サービスの紹介はたたむ */
+.auth-shoot.compact{padding:8px 12px;gap:10px}
+.auth-shoot.compact .ico{width:28px;height:28px;font-size:13px;border-radius:8px}
+.auth-shoot.compact b{font-size:14px}
+.auth-shoot.compact small{display:none}
+details.signup-intro > summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}
+details.signup-intro > summary::-webkit-details-marker{display:none}
+details.signup-intro > summary .si-title{margin:0}
+details.signup-intro > summary small{flex:none;font-size:12px;font-weight:700;color:var(--gold,#b8955a)}
+details.signup-intro > summary small::after{content:" ▾"}
+details.signup-intro[open] > summary small::after{content:" ▴"}
+details.signup-intro[open] > summary{margin-bottom:6px}

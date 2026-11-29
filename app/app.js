@@ -665,7 +665,7 @@ function creditDetails(rows, { admin = false } = {}) {
     return `<li><span class="cr-kind ${c.kind}">${kindLabel(c.kind)}</span><span class="grow">${esc(CREDIT_SOURCE[c.source] || '')}${c.note ? `<small>${esc(c.note)}</small>` : ''}</span>${state}
       ${admin && !c.used_at && c.expires_on >= t ? `<button type="button" class="link inline" data-action="credit-delete" data-id="${c.id}">取り消す</button>` : ''}</li>`;
   };
-  return `<details class="credit-list"${admin ? ' open' : ''}><summary>回数の明細を見る（${live.length}回 使えます）</summary>
+  return `<details class="credit-list"${admin ? ' open' : ''}><summary>回数の明細を見る（${['video', 'meeting'].map((k) => `${kindLabel(k)} ${live.filter((c) => c.kind === k).length}回`).join('・')} 使えます）</summary>
     <ul>${live.map(line).join('')}</ul>${past.length ? `<p class="muted small" style="margin:8px 0 4px">最近使った・期限切れ</p><ul>${past.map(line).join('')}</ul>` : ''}</details>`;
 }
 const CREDIT_SOURCE = { monthly: '毎月の付与', first_free: '初回無料', purchase: '追加（都度購入など）', manual: '手動', gift: '🎁 無料プレゼント' };
@@ -743,6 +743,8 @@ function nav(items, active) {
 const memberNav = (active) => nav([['home', 'home', 'ホーム', 0, 'home'], ['submit', 'video', '撮影・提出', 0, 'video'], ['history', 'book', 'レッスン', state.unread, 'lesson'], ['drills', 'target', 'ドリル', state.drillUnread, 'drill'], ['menu', 'grid', 'メニュー', (state.celebrateUnread || 0) + (state.ccUnread || 0), 'menu']], active);
 // 契約前の会員（プランを選ぶ前）のメニュー
 const guestNav = (active) => nav([['plans', 'card', 'プラン', 0, 'menu'], ['help', 'help', 'はじめての方へ', 0, 'help'], ['account', 'user', 'アカウント', 0, 'menu']], active);
+// 契約中の会員には会員用の下メニュー、未契約・期限切れの人にはプラン・はじめての方へ・アカウントの下メニューを出す
+const myNav = (active) => (isActive(state.profile) ? memberNav(active) : guestNav('account'));
 const newBadge = (l) => (l.read_at ? '' : '<span class="new-badge">NEW</span>');
 const adminNav = (active) => nav([['admin/dashboard', 'gauge', 'やること', state.adminTodo, 'home'], ['admin/inbox', 'inbox', '提出動画', state.adminPending, 'video'], ['admin/meetings', 'calendar', '面談', state.adminMeetingTodo, 'meeting'], ['admin/concierge', 'chat', 'コンシェルジュ', state.adminCcWait, 'meeting'], ['admin/members', 'users', '会員一覧', 0, 'member'], ['admin/drills', 'target', 'ドリル集', 0, 'drill'], ['admin/stats', 'chart', '統計', 0, 'score'], ['account', 'user', 'アカウント', 0, 'menu']], active);
 
@@ -853,13 +855,14 @@ const landingSource = () => {
   return meta ? { source: String(meta).slice(0, 40), ts: null } : null;
 };
 // 新規登録の画面の上に出す、オンラインレッスンの案内（YouTubeなどから直接来た人が、何のサービスか分かるように）
-const signupIntro = () => `<div class="signup-intro">
-  <b class="si-title">オルタイムゴルフのオンラインレッスン</b>
+// 入力欄がすぐ見えるように、ふだんはたたんでおく（タップで開く）
+const signupIntro = () => `<details class="signup-intro">
+  <summary><b class="si-title">オンラインレッスンとは？</b><small>内容・料金を見る</small></summary>
   <ul class="si-points"><li>PGAプロが、スイング動画の添削とZoomのミーティングで上達をサポートします</li><li>ミーティングは毎時55分から20分（例：18:55〜19:15）</li><li>月額のプランは、はじめてのミーティングが無料です</li></ul>
   <div class="si-plans">${PLANS.filter((pl) => !pl.hidden).map((pl) => `<div><span>${esc(pl.name)}</span><b>${esc(pl.price)}</b></div>`).join('')}</div>
   <p class="small muted" style="margin:6px 0 0">登録は無料です。登録のあと、プランを選んでお申し込みいただけます（お支払いは hacomono の画面で行います）。</p>
   <a class="si-more" href="../">レッスンの内容・コーチ・料金をくわしく見る<span aria-hidden="true">›</span></a>
-</div>`;
+</details>`;
 // ログイン・登録・パスワードのエラーを、わかりやすい日本語にする（Supabase の英語のエラーをそのまま出さない）
 function authErrorJa(e) {
   const code = e?.code || ''; const msg = String(e?.message || ''); const status = e?.status || 0;
@@ -916,7 +919,7 @@ function viewAuth() {
   };
   const heading = { login: '会員ログイン', signup: '新規会員登録', reset: 'パスワードの再設定' }[t];
   return authShell(`
-    ${t === 'reset' ? '' : `<a class="auth-shoot" href="${SWINGFRAME_URL}"><span class="ico" aria-hidden="true">●</span>
+    ${t === 'reset' ? '' : `<a class="auth-shoot${t === 'signup' ? ' compact' : ''}" href="${SWINGFRAME_URL}"><span class="ico" aria-hidden="true">●</span>
       <span><b>スイングを撮影する</b><small>無料・登録不要。SwingFrame でスイングを撮って見返せます</small></span><i aria-hidden="true">›</i></a>
     <div class="seg" role="tablist">
       <button type="button" role="tab" aria-selected="${t === 'login'}" data-action="auth-tab" data-tab="login" class="${t === 'login' ? 'active' : ''}">ログイン</button>
@@ -1173,7 +1176,7 @@ function nextAction({ latest, rmNow, practicedToday, cr, pending, tasks, done, n
     return href ? `<a class="next-action cat-${cat}" href="${esc(href)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${body}<span class="na-btn">${btn} <i aria-hidden="true">›</i></span></a>`
       : `<div class="next-action cat-${cat}">${body}</div>`;
   };
-  // 面談の10分前から終わるまでは、何よりも先に「面談に参加する」を大きく出す
+  // 面談の5分前から終わるまでは、何よりも先に「面談に参加する」を大きく出す
   if (nextMeet && meetingLive(nextMeet)) return joinNow(nextMeet);
   if (state.handoff) return card('📹', 'SwingFrame で撮った動画を送りましょう', 'このままコーチに送れます', '#/submit/swingframe', '送る', 'video');
   // はじめての面談（無料）がまだ：まずはプロと目標・ロードマップを決める
@@ -1211,12 +1214,12 @@ async function loadNextMeeting(memberId) {
   if (m && Date.now() > meetEnd(m) + 30 * 60000) m = null;
   return m ?? null;
 }
-// 面談の10分前・終わった時刻になったら、ホームを開いたままでも「面談に参加する」を出し入れする
+// 面談の5分前・終わった時刻になったら、ホームを開いたままでも「面談に参加する」を出し入れする
 let joinTimer;
 function scheduleJoinRefresh(m) {
   clearTimeout(joinTimer);
   if (!m) return;
-  const start = new Date(m.scheduled_at).getTime() - 10 * 60000;
+  const start = new Date(m.scheduled_at).getTime() - JOIN_BEFORE_MIN * 60000;
   const next = [start, meetEnd(m) + 1000].find((t) => t > Date.now());
   if (!next || next - Date.now() > 3 * 3600000) return;
   joinTimer = setTimeout(() => {
@@ -1821,7 +1824,7 @@ async function viewNotices() {
     <p class="page-lead">運営からのお知らせ（アップデート・お詫びなど）です。</p>
     ${mine.length ? mine.map((a) => `<details class="card ann-past"><summary><span>${annTag(a.kind)} <b>${esc(a.title)}</b></span><span class="muted small">${fmtDate(a.created_at)}</span></summary>
       ${a.body ? `<div class="ann-body">${richText(a.body)}</div>` : ''}${ans.get(a.id) ? `<p class="small muted">あなたの回答：${esc(ans.get(a.id))}</p>` : ''}</details>`).join('') : emptyBox('📣', 'お知らせはまだありません。')}
-  </div>` + memberNav('menu');
+  </div>` + myNav('menu');
 }
 async function viewAnnounceAdmin() {
   const [list, reads, people] = await Promise.all([
@@ -1891,7 +1894,7 @@ async function viewMemo() {
         <textarea name="body" rows="4" maxlength="2000" required aria-label="メモを直す">${esc(n.body)}</textarea>
         <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn-sm btn-sub" data-action="memo-edit" data-id="${n.id}">やめる</button><button class="btn-sm" type="submit">保存する</button></div>
       </form></div>`).join('')}` : '<p class="muted small center">まだメモはありません。</p>'}`}
-  </div>` + memberNav('menu');
+  </div>` + myNav('menu');
 }
 
 // ---------- 不具合・ご要望（会員 → スタッフ） ----------
@@ -1915,7 +1918,7 @@ async function viewFeedback() {
       <div class="between"><span><span class="pill">${FB_KIND[f.kind] || ''}</span> <span class="muted small">${fmtDate(f.created_at)}</span></span>${f.status === 'done' ? '<span class="pill ok">対応しました</span>' : '<span class="pill mute">確認中</span>'}</div>
       <p class="pre small">${esc(f.body)}</p>${f.status === 'open' ? `<div class="fb-cancel"><button type="button" class="link" data-action="feedback-cancel" data-id="${f.id}">送った内容を取り消す</button></div>` : ''}${f.reply ? `<div class="fb-reply"><b>スタッフより</b><p class="pre">${esc(f.reply)}</p></div>` : ''}</div>`).join('')}` : ''}`}
     <p class="muted small">アプリの使い方などで、すぐにお返事が必要なときは<a href="#/concierge">コンシェルジュサポート</a>からどうぞ。</p>
-  </div>` + memberNav('menu');
+  </div>` + myNav('menu');
 }
 async function viewFeedbackAdmin() {
   const res = await sb.from('feedback').select('*, profiles(name)').order('created_at', { ascending: false }).limit(200).then((r) => r, (e) => ({ error: e }));
@@ -2158,13 +2161,13 @@ function viewAccount() {
       <div class="list-item"><span>プラン</span><b>${esc(planLabel(p.plan) || '—')}</b></div>
       ${p.cancel_at ? `<div class="list-item"><span>解約済み・利用期限</span><b>${fmtDate(p.cancel_at)}</b></div>`
         : p.current_period_end ? `<div class="list-item"><span>${p.subscription_status === 'canceled' ? '利用期限' : '次回更新日'}</span><b>${fmtDate(p.current_period_end)}</b></div>` : ''}
-      ${p.access_until ? `<div class="list-item"><span>利用期限</span><b>${fmtDate(p.access_until)}</b></div>` : ''}
+      ${p.access_until && /一括/.test(planOf(p.plan)?.payment || '') ? `<div class="list-item"><span>受講期限</span><b>${fmtDate(p.access_until)}</b></div>` : ''}
       ${p.stripe_customer_id ? `<button class="btn-block" data-action="portal">契約・お支払い（プラン変更・解約）</button>
         <p class="muted small" style="margin:8px 0 0">${p.cancel_at ? '解約の取り消しも、上のボタンからできます。' : '解約はいつでもこのボタンから、ご自身で手続きできます。解約しても、お支払い済みの期間の終わりまでご利用いただけます。'}</p>`
         : isActive(p) ? `<p class="muted small" style="margin:10px 0 0">ご契約内容の変更・解約は、<a href="#/concierge">コンシェルジュサポート</a>（アプリ内の連絡）またはお電話（${esc(CONTACT.telDisplay)}・${esc(CONTACT.hours)}）で承ります。</p>`
         : '<a class="btn btn-block" href="#/plans">プランを選ぶ</a>'}
     </div>`}
-    ${admin ? '' : '<a class="beginner-card survey-card" href="#/survey"><span class="bc-ic" aria-hidden="true">📝</span><span><b>かんたんアンケート</b><small>30秒ほどで終わります。回答の確認・変更もこちらからできます</small></span><i aria-hidden="true">›</i></a>'}
+    ${admin || !isActive(p) ? '' : '<a class="beginner-card survey-card" href="#/survey"><span class="bc-ic" aria-hidden="true">📝</span><span><b>かんたんアンケート</b><small>30秒ほどで終わります。回答の確認・変更もこちらからできます</small></span><i aria-hidden="true">›</i></a>'}
     ${admin ? '' : (() => {
       const mine = p.clubs || [];
       const custom = mine.filter((c) => !CLUB_PRESETS.includes(c));
@@ -2203,9 +2206,9 @@ function viewAccount() {
     </form>
     </details>
     <button class="btn-block btn-danger acc-logout" data-action="logout">ログアウト</button>
-    ${admin ? '' : `<details class="acc-fold"><summary>その他<small>使い方ガイド・ホーム画面に追加・アカウントの削除</small></summary>
+    ${admin ? '' : `<details class="acc-fold"><summary>その他<small>${isActive(p) ? '使い方ガイド・' : ''}ホーム画面に追加・アカウントの削除</small></summary>
     <div class="card links">
-      <a class="list-item" href="#/guide"><span>使い方ガイド（動画の撮り方・送り方）</span><span aria-hidden="true">›</span></a>
+      ${isActive(p) ? '<a class="list-item" href="#/guide"><span>使い方ガイド（動画の撮り方・送り方）</span><span aria-hidden="true">›</span></a>' : ''}
       <a class="list-item" href="#/install"><span>ホーム画面に追加する方法</span><span aria-hidden="true">›</span></a>
     </div>
     <div class="card account-delete">
@@ -2434,7 +2437,8 @@ function practiceBlock(r, days, log) {
     <div class="between"><b class="small">練習した日 <span class="pl-count">${done.size}</span>日</b>
       <button type="button" class="btn-sm btn-sub" data-action="practice-cal">📅 カレンダー</button></div>
     <div class="pl-days" aria-label="練習した日">${days.map((d) => `<i class="${done.has(d) ? 'on' : ''}${d === t ? ' today' : ''}${d > t ? ' future' : ''}" data-day="${d}" title="${fmtMD(d)}"></i>`).join('')}</div>
-    <p class="muted small" style="margin:6px 0 0">${did ? '今日は練習済みです。' : ''}練習した日は、<a href="#/home">ホームのドリル欄</a>から記録できます。</p>
+    ${days.includes(t) ? `<button type="button" class="btn-block ${did ? 'btn-sub' : 'btn-gold'} pl-today" data-action="practice-today" data-item="${r.id}" aria-pressed="${did}">${did ? '✓ 今日は練習済み' : '✓ 今日練習した'}</button>
+    <p class="muted small" style="margin:6px 0 0">練習した日は、ここかホームのドリル欄から記録できます（もう一度押すと取り消せます）。</p>` : ''}
   </div>`;
 }
 function reflectionForm(r, body) {
@@ -2547,7 +2551,7 @@ function viewGuide() {
         <li>下のボタンか、マイページの「<b>面談を予約する</b>」から予約します（LINEの予約と同じhacomonoの画面が開きます）</li>
         <li>はじめての面談では、今の悩みと目標を聞いて、<b>3・6・12か月の目標とロードマップ</b>を一緒に決めます</li>
         <li>面談は毎時55分に始まります（例：18:55〜19:15）。日時が決まると、マイページの「次回の面談」に、終わりの時刻まで表示されます</li>
-        <li>面談の10分前になると、マイページのいちばん上に「<b>▶ 面談に参加する</b>」が出ます。2回目からも同じ流れで、面談のまとめはメニューの「面談のまとめ」で見返せます</li>
+        <li>面談の5分前になると、マイページのいちばん上に「<b>▶ 面談に参加する</b>」が出ます。2回目からも同じ流れで、面談のまとめはメニューの「面談のまとめ」で見返せます</li>
       </ol>
       ${bookBtn()}
       <p class="small" style="margin:8px 0 0">${zoomHelpLink()}</p>
@@ -2716,7 +2720,7 @@ async function viewCelebrations() {
 // ホーム画面に追加する方法
 function viewInstall() {
   const done = isStandalone();
-  return header('ホーム画面に追加', 'menu') + `<div class="content">
+  return header('ホーム画面に追加', isActive(state.profile) ? 'menu' : 'account') + `<div class="content">
     <div class="card"><p style="margin:0">ホーム画面に追加すると、アプリのようにアイコンをタップするだけで会員ページが開けます。</p></div>
     ${done ? '<div class="notice">すでにホーム画面から開いています。</div>' : ''}
     ${installPrompt ? '<button class="btn-block btn-gold" data-action="install-app">ホーム画面に追加する</button>' : ''}
@@ -2736,7 +2740,7 @@ function viewInstall() {
         <li>「<b>ホーム画面に追加</b>」または「<b>アプリをインストール</b>」をタップ</li>
       </ol>
     </section>
-  </div>` + memberNav('menu');
+  </div>` + myNav('menu');
 }
 
 // ---------- 画面：管理者 ----------
@@ -2883,10 +2887,11 @@ function meetLinkRow(v) {
 const joinUrl = (m) => (m?.join_url && /^https?:\/\/\S+$/i.test(String(m.join_url).trim()) ? String(m.join_url).trim() : '');
 const MEET_MIN = 20; // オンライン面談の長さ（分）。会員の画面の表示に使う
 const meetEnd = (m) => new Date(m.scheduled_at).getTime() + (m.duration_min || MEET_MIN) * 60000;
-// 面談の10分前から、終わる時刻まで
-const meetingLive = (m) => m?.status !== 'canceled' && Date.now() >= new Date(m.scheduled_at).getTime() - 10 * 60000 && Date.now() <= meetEnd(m);
+// 面談の5分前から、終わる時刻まで
+const JOIN_BEFORE_MIN = 5; // 面談の何分前から「面談に参加する」を出すか（Zoom に入れる時刻）
+const meetingLive = (m) => m?.status !== 'canceled' && Date.now() >= new Date(m.scheduled_at).getTime() - JOIN_BEFORE_MIN * 60000 && Date.now() <= meetEnd(m);
 const zoomHelpLink = () => '<a class="zoom-help" href="#/help/zoom">Zoomの入り方を見る ›</a>';
-// ホームのいちばん上に出す「面談に参加する」（面談の10分前〜終わるまで）
+// ホームのいちばん上に出す「面談に参加する」（面談の5分前〜終わるまで）
 const joinNow = (m) => {
   const url = joinUrl(m);
   const started = Date.now() >= new Date(m.scheduled_at).getTime();
@@ -5670,6 +5675,7 @@ async function render() {
     }
 
     if (r[0] === 'help') { paint(viewHelp(r[1])); return; }
+    if (r[0] === 'install') return paint(viewInstall());
     if (!isActive(p)) {
       // 利用期限が切れた会員：これまでのレッスンとコンシェルジュサポートは見られるようにする（問い合わせ・見返しのため）
       if (isExpired(p) && ['history', 'lesson', 'concierge'].includes(r[0])) {
@@ -6567,7 +6573,7 @@ const actions = {
       box.querySelector(`[data-day="${t}"]`)?.classList.toggle('on', on);
       box.querySelector('.pl-count').textContent = box.querySelectorAll('.pl-days i.on').length;
       el.setAttribute('aria-pressed', String(on));
-      el.textContent = on ? '✓ 今日は練習済み' : '今日練習した';
+      el.textContent = on ? '✓ 今日は練習済み' : '✓ 今日練習した';
       el.classList.toggle('btn-gold', !on); el.classList.toggle('btn-sub', on);
       if (on) { toast('ナイス練習！記録しました⛳'); checkNewBadges(); }
     } catch (e) { toast('記録できませんでした', true); }
