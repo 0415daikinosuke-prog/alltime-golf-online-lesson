@@ -1,5 +1,5 @@
 // スタッフへのまとめメール（1日2回：11:00・17:00 日本時間）
-// 新しく届いた動画・返信目標（48時間）を過ぎた動画・コンシェルジュのお返事待ち・動画の取り消し依頼・結果が未入力の面談の数を、
+// 新しく届いた動画・返信目標（48時間）を過ぎた動画・コンシェルジュのお返事待ち・動画の取り消し依頼・結果が未入力のミーティングの数を、
 // スタッフ（profiles.role = 'admin'、メールあり・お知らせメールを止めていない人）に送る。どれも0件なら送らない。
 // データベースの定期実行（pg_cron）から呼び出す。手順は docs/SETUP.md を参照。
 // デプロイ時は JWT 検証を無効にする: supabase functions deploy staff-digest --no-verify-jwt
@@ -7,7 +7,7 @@
 import { db, requireEnv, sendMail } from "../_shared/mail.ts";
 
 const REPLY_TARGET_H = 48; // 動画の返信目標（app.js の REPLY_TARGET_H と同じ）
-const MEETING_MIN = 20; // 面談の長さが入っていないときの長さ
+const MEETING_MIN = 20; // ミーティングの長さが入っていないときの長さ
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
       conciergePending(client),
     ]);
     for (const r of [newVideos, overdue, cancelReq, meetings]) if (r.error) throw r.error;
-    // 結果が未入力の面談：始まる時刻＋面談の長さを過ぎても「予定」のまま（アプリと同じ決まり）
+    // 結果が未入力のミーティング：始まる時刻＋ミーティングの長さを過ぎても「予定」のまま（アプリと同じ決まり）
     const lateMeetings = (meetings.data ?? []).filter((m) => new Date(m.scheduled_at).getTime() + (m.duration_min || MEETING_MIN) * 60000 < now).length;
 
     const counts = {
@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
       line(`返信目標（${REPLY_TARGET_H}時間）を過ぎた動画`, counts.overdue_videos, "本"),
       line("コンシェルジュサポートのお返事待ち", counts.concierge_waiting, "件"),
       line("動画の取り消し依頼", counts.cancel_requests, "件"),
-      line("結果が未入力の面談", counts.late_meetings, "件"),
+      line("結果が未入力のミーティング", counts.late_meetings, "件"),
       "くわしくは、管理画面の「やること」で確認してください。",
     ];
     let sent = 0;

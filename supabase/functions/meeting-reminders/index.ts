@@ -1,9 +1,9 @@
-// 面談の前日に、会員へお知らせメールを送る
+// ミーティングの前日に、会員へお知らせメールを送る
 // 1日1回、データベースの定期実行（pg_cron）から呼び出す。手順は docs/SETUP.md を参照。
 // デプロイ時は JWT 検証を無効にする: supabase functions deploy meeting-reminders --no-verify-jwt
 // （代わりに CRON_SECRET で呼び出し元を確認している）
-// 面談ごとに送った日時（meetings.reminded_at）を残すので、同じ面談に二重には送らない。
-// 日時を変えた面談は、アプリ側で reminded_at を空に戻すので、新しい日時でもう一度送る。
+// ミーティングごとに送った日時（meetings.reminded_at）を残すので、同じミーティングに二重には送らない。
+// 日時を変えたミーティングは、アプリ側で reminded_at を空に戻すので、新しい日時でもう一度送る。
 import { db, jstWhen, requireEnv, sendMail } from "../_shared/mail.ts";
 
 const JST = 9 * 60 * 60 * 1000;
@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
   const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
 
   const client = db();
-  // 会員の「次回の面談」（profiles.next_meeting_at）は古いままのことがあるので、面談の予定を直接見る
+  // 会員の「次回のミーティング」（profiles.next_meeting_at）は古いままのことがあるので、ミーティングの予定を直接見る
   const { data, error } = await client
     .from("meetings")
     .select("id, scheduled_at, duration_min, join_url, join_info, pre_at, profiles!member_id(name, email, email_notify)")
@@ -56,15 +56,15 @@ Deno.serve(async (req) => {
       await sendMail({
         to: p.email,
         name: p.name,
-        subject: "明日はオンライン面談の日です",
+        subject: "明日はオンラインミーティングの日です",
         lines: [
-          "明日はオンライン面談の日です。",
+          "明日はオンラインミーティングの日です。",
           `日時：${jstWhen(m.scheduled_at)}〜${new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(new Date(m.scheduled_at).getTime() + (m.duration_min || 20) * 60000))}（${m.duration_min || 20}分）`,
           ...(m.join_url ? [`参加リンク（Zoom）：${m.join_url}`] : []),
           ...info,
-          ...(m.join_url ? ["開始5分前から入室できます。"] : ["参加の方法は、会員ページの「次回の面談」をご確認ください。"]),
+          ...(m.join_url ? ["開始5分前から入室できます。"] : ["参加の方法は、会員ページの「次回のミーティング」をご確認ください。"]),
           ...(preOpen
-            ? ["面談の前に、事前アンケート（3分ほど）へのご回答をお願いします。下のボタンから答えられます。"]
+            ? ["ミーティングの前に、事前アンケート（3分ほど）へのご回答をお願いします。下のボタンから答えられます。"]
             : ["事前アンケートへのご回答、ありがとうございました。"]),
           "日時の変更は、hacomono またはLINEでご連絡ください。",
         ],
