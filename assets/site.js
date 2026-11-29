@@ -42,7 +42,7 @@ const bubble = (() => {
   if (closed) return null;
   const el = document.createElement('div');
   el.className = 'apply-bubble';
-  el.innerHTML = '<a class="ab-body" data-apply href="app/#/signup"><b><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/></svg>オンラインレッスンに申し込む<span aria-hidden="true">›</span></b></a>'
+  el.innerHTML = '<a class="ab-body" data-apply href="app/#/signup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/></svg><span class="ab-text"><small>オンラインレッスンに</small><b>申し込む<span aria-hidden="true">›</span></b></span></a>'
     + '<button type="button" class="ab-close" aria-label="閉じる">×</button>';
   el.querySelector('.ab-close').addEventListener('click', () => {
     el.remove(); try { sessionStorage.setItem('atg-bubble-off', '1'); } catch { /* noop */ }
