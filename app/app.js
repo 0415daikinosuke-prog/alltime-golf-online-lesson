@@ -1079,6 +1079,8 @@ function viewPlans() {
         <tr><th>動画の添削</th>${list.map((pl) => `<td>${videoTxt(pl)}</td>`).join('')}</tr>
         <tr><th>ミーティング</th>${list.map((pl) => `<td>${pl.credits?.meeting ? meetTxt(pl) : 'オプション'}</td>`).join('')}</tr>
       </tbody></table></div>`;
+  // 申し込みの確認中は、プランの説明と一覧をたたむ（確認中の案内だけを目立たせる）
+  const appPending = !!state.planApp?.applied_at && !state.planApp?.confirmed_at;
   return header('プランを選ぶ') + `<div class="content">
     <div class="hero"><span class="pill">${isExpired(p) ? 'WELCOME BACK' : 'WELCOME'}</span><h1>${esc(p.name || 'ようこそ')}さん</h1>
       <div class="muted">${isExpired(p) ? 'お手続きをすると、また動画の添削・オンラインミーティング・ドリルなどが使えるようになります。' : `${anyCheckout ? 'プランを選んで決済が完了すると' : 'お申し込みが完了すると'}、動画の添削・オンラインミーティング・ドリルなどが使えるようになります。`}</div></div>
@@ -1086,6 +1088,7 @@ function viewPlans() {
     ${troubled ? '' : planAppBox(state.planApp)}
     ${troubled ? `<div class="notice">お支払いの確認ができていません（${esc(STATUS_LABEL[p.subscription_status]?.[0] ?? p.subscription_status)}）。
         カード情報を更新してください。<button class="btn-block" data-action="portal">お支払い情報を更新する</button></div>` : `
+    ${appPending ? '<details class="plans-fold"><summary>プランの一覧を見る</summary>' : ''}
     <section class="card plans-flow"><h2>オンラインレッスンの流れ</h2>
       <ol class="pf-steps">
         <li><b>プランを選んで申し込む</b><span>このページでプランを選んで「申し込む」を押します。お支払いは hacomono（LINEの予約と同じ画面）で行います。</span></li>
@@ -1113,6 +1116,7 @@ function viewPlans() {
         <button type="button" class="btn-block btn-gold plan-pick-btn" data-action="plan-select" data-plan="${esc(pl.id)}">このプランを選ぶ</button>
       </div>`).join('')}`).join('')}
     </div>
+    ${appPending ? '</details>' : ''}
     <div class="plan-ask plan-ask-page"><span class="small muted">決める前に相談したい方</span><a class="btn btn-sm btn-line" href="${esc(CONTACT.lineUrl)}" target="_blank" rel="noopener">LINEで相談</a><a class="btn btn-sm btn-sub" href="tel:${esc(CONTACT.tel)}">電話で相談</a></div>
 `}
     ${anyCheckout ? '<p class="muted small">カード決済は Stripe の安全な決済ページで行います。解約・プラン変更はいつでも「アカウント」から行えます。</p>'
@@ -1125,6 +1129,13 @@ function viewPlans() {
 // 何もないときの表示：アイコン＋説明＋次にやることのボタン
 const emptyBox = (ic, text, href = '', btn = '') => `<div class="empty empty-ill"><span class="em-ic" aria-hidden="true">${ic}</span><p>${text}</p>${href ? `<a class="btn btn-sm btn-sub" href="${href}">${btn} ›</a>` : ''}</div>`;
 
+// ホームをはじめて開いた日だけ「ようこそ」、次の日からは「おかえりなさい」（端末に覚えられないときは「おかえりなさい」）
+function firstHomeVisit(id) {
+  const key = `atg-first-home:${id}`;
+  const day = local.get(key);
+  if (!day) { local.set(key, today()); return local.get(key) === today(); }
+  return day === today();
+}
 // はじめの一歩：入会したばかりの人向けのチェックリスト（全部終わるか、閉じると出なくなる）
 // 練習は「レッスンの練習チェック」「ドリルの練習の記録」「今月の課題のチェック」のどれかをしたら完了
 // 一度でも中の項目を開いた人は、ホームのいつもの位置（下のほう）に戻す。端末に覚えられないときは上に出したまま
@@ -1169,7 +1180,7 @@ function nextAction({ latest, rmNow, practicedToday, cr, pending, tasks, done, n
   // 事前アンケートがまだ（アンケートの仕組みがあるときだけ）
   const preTodo = nextMeet && 'pre_at' in nextMeet && !nextMeet.pre_at;
   const left = cr ? cr.video.length : 0;
-  const soon = cr ? cr.live.filter((c) => c.expires_on <= isoDaysFrom(31).slice(0, 10)) : [];
+  const soon = cr ? cr.live.filter((c) => c.expires_on <= isoDaysFrom(7).slice(0, 10)) : []; // 期限の1週間前から知らせる
   const card = (icon, title, sub, href, btn, cat = 'home', ext = false) => {
     const body = `<span class="na-ico" aria-hidden="true">${icon}</span>
       <span class="na-body"><span class="na-eyebrow">次にやること</span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>`;
@@ -1301,7 +1312,7 @@ async function viewMemberHome() {
     <div class="blk" style="--o:1">
     <div class="hero hero-home">
       <div class="hh-top">${plan ? `<span class="pill">${esc(plan.name)}</span>` : ''}<a class="hh-badge" href="#/badges">🏅 バッジ</a>${celes.length ? `<a class="hh-badge" href="#/celebrations">🏆 お祝い ${celes.length}</a>` : ''}${(() => { const d = new Date(); return `<time class="hh-date" datetime="${today()}">${d.getMonth() + 1}/${d.getDate()}<small>（${WEEK[d.getDay()]}）</small></time>`; })()}</div>
-      <h1>${esc(p.name)}さん、おかえりなさい。</h1>
+      <h1>${esc(p.name)}さん、${firstHomeVisit(p.id) ? 'ようこそ。' : 'おかえりなさい。'}</h1>
       <div class="hh-goal"><span>目標</span><b>${esc(p.goal || '未設定')}</b>${themeOfMonth(p, rmNow) ? `<small>今月のテーマ：${esc(themeOfMonth(p, rmNow))}</small>` : ''}</div>
       ${nextAction({ latest, rmNow, practicedToday, cr, pending: subs, tasks, done, nextMeet, firstMeetDone })}
     </div>
@@ -1364,7 +1375,7 @@ async function viewMemberHome() {
     <div class="card cat-meeting card-cat">
       <div class="support">
         ${cr ? `<div><span class="label">動画（残り）</span><b>${cr.video.length}<small>回</small></b></div>
-        ${optMeeting ? '' : `<div><span class="label">ミーティング（残り）</span><b>${cr.meeting.length}<small>回</small></b></div>`}`
+        ${optMeeting ? '' : `<div><span class="label">ミーティング（残り）</span><b>${cr.meeting.length}<small>回</small></b>${cr.meeting.some((c) => c.source === 'first_free') ? '<small class="cr-note">うち1回は初回カウンセリング（無料）</small>' : ''}</div>`}`
           : `<div><span class="label">動画提出</span><b>${monthSubs.length}<small>本</small></b></div>
         <div><span class="label">解説動画</span><b>${monthLessons.length}<small>本</small></b></div>`}
         ${optMeeting && !hasNext ? '<div class="sup-opt"><span class="label">オンラインミーティング</span><b class="none">オプション（1回6,000円）</b></div>'
@@ -1549,7 +1560,7 @@ async function viewBadges() {
 
 // 動画を送る：1画面ずつ順番に進む（動画 → クラブ → 撮影方向 → お悩み → 確認・送信）
 const WIZ_STEPS = ['動画を選ぶ', 'クラブを選ぶ', '撮影方向を選ぶ', 'お悩み・質問', '確認して送る'];
-function submitWizard(myClubs) {
+function submitWizard(myClubs, videoLeft = null) {
   const h = state.handoff;
   const clubs = myClubs.length ? [...myClubs, 'その他'] : DEFAULT_CLUB_OPTIONS;
   const last = { club: local.get('atg-last-club'), angle: local.get('atg-last-angle') };
@@ -1601,6 +1612,7 @@ function submitWizard(myClubs) {
     <section class="wiz-step" data-step="5" hidden>
       <p class="wiz-lead">この内容で送ります。</p>
       <dl class="wiz-sum" id="wiz-sum"></dl>
+      ${videoLeft ? `<p class="wiz-use">動画の添削の回数を1回使います（残り ${videoLeft}回 → ${videoLeft - 1}回）</p>` : ''}
       <div id="upload-progress" class="hidden" aria-live="polite">
         <div class="between small"><span>送信中…</span><span id="upload-percent">0%</span></div>
         <div class="meter"><i id="upload-bar" style="width:0%"></i></div>
@@ -1667,7 +1679,7 @@ async function viewSubmit() {
         <b>動画を送れる回数が残っていません</b>
         <p>次は<b>${nextMonthFirst()}</b>に、動画${pc.video}回分が付与されます（毎月1日）。それより前に送りたい場合は、追加でお送りいただけます。</p>
         <p class="limit-price">追加は1回5,500円（プランの方のみ）</p>
-        <p class="muted small">コンシェルジュサポートで「動画を追加したい」とお送りください。お支払いの確認後、コーチが回数を追加すると、この画面から送れるようになります。</p>
+        <p class="muted small"><a href="#/concierge">コンシェルジュサポート</a>で、ご用件の「回数の追加」を選んでお送りください。お支払いの確認後、コーチが回数を追加すると、この画面から送れるようになります。</p>
         <a class="btn btn-block btn-gold" href="#/concierge">コンシェルジュサポートで申し込む</a>
         ${lineBtn('LINEで申し込む')}
       </div>
@@ -1680,7 +1692,7 @@ async function viewSubmit() {
       <span><b>SwingFrame で撮影する</b><small>ガイドに合わせて撮影。撮ったあと再生画面の「⛳ コーチへ」を押すと、そのままここに届きます</small></span><i aria-hidden="true">›</i></a>
     <div class="notice">正面または後方から、全身とクラブが入るように撮影してください。<a href="#/guide">撮り方ガイドを見る</a><br>送った動画は<b>${RETENTION_LABEL}</b>保存され、その後自動で削除されます。<b>お気に入り（3つまで）</b>にした動画は消えずに残せます。</div>
     <button type="button" class="btn-block btn-gold send-start" data-action="wiz-open">${icon('video')} 撮影・提出をはじめる</button>
-    ${submitWizard(myClubs)}
+    ${submitWizard(myClubs, cr ? cr.video.length : null)}
   </div>` + memberNav('submit');
 }
 
@@ -2912,10 +2924,11 @@ const joinBox = (m) => `<div class="join-box"><div class="join-h">${icon('video'
 // ---------- コンシェルジュサポート（会員とスタッフの連絡）----------
 // スイングの質問は受けない（動画の質問欄・ミーティングへ案内する）。会員は用件を選んでから送る
 // （ミーティングの予約・日時の変更は hacomono で行う。ここでは参加のしかたなどを受ける）
-const CC_CATS = [['meeting', 'ミーティングの参加のしかた'], ['payment', 'お支払い・ご契約'], ['app', 'アプリの使い方'], ['other', 'その他']];
+const CC_CATS = [['meeting', 'ミーティングの参加のしかた'], ['credits', '回数の追加'], ['payment', 'お支払い・ご契約'], ['app', 'アプリの使い方'], ['other', 'その他']];
 // 用件ごとの入力例
 const CC_PLACEHOLDER = {
   meeting: '例：ミーティングの参加リンクを押しても、Zoomが開きません',
+  credits: '例：動画の添削を1回追加したいです',
   payment: '例：支払いのカードを変更したいです',
   app: '例：撮影・提出のボタンが見つかりません',
   other: 'ご用件をお書きください',
@@ -4814,7 +4827,8 @@ async function loadAsks(p) {
     p.cancel_at ? sb.from('exit_reasons').select('id').eq('member_id', p.id).limit(1) : Promise.resolve({ data: [] }),
   ]);
   return {
-    survey: !survey.error && !survey.data && !local.get('atg-survey-hide'),
+    // アンケートは使い方ガイドのあとに1回だけ出す（ホームには出さない。答えたい人はアカウントから答えられる）
+    survey: false,
     nps: !nps.error && !nps.data && local.get('atg-nps-skip') !== month && !p.cancel_at && daysAgo(p.created_at) >= 30,
     exit: !!p.cancel_at && !exits.error && !(exits.data || []).length && !local.get('atg-exit-hide'),
   };
@@ -5684,11 +5698,14 @@ async function render() {
         if (r[0] === 'concierge') return paint(await viewConcierge());
       }
       if (r[0] !== 'plans') return go('plans');
+      // 画面を続けて2回描いても、どちらも同じ読み込みを待つ（先に描いた方が「確認中」を出しそこねないように）
       if (state.planAppFor !== p.id) {
         state.planAppFor = p.id;
-        state.planApp = await sb.from('plan_applications').select('plan, applied_at, confirmed_at').eq('member_id', p.id).maybeSingle()
-          .then((x) => (x.error ? null : x.data), () => null);
+        state.planAppLoad = sb.from('plan_applications').select('plan, applied_at, confirmed_at').eq('member_id', p.id).maybeSingle()
+          .then((x) => (x.error ? null : x.data), () => null)
+          .then((d) => { state.planApp = d; return d; });
       }
+      await state.planAppLoad;
       return paint(viewPlans());
     }
     state.handoff = await getHandoff();
@@ -5901,7 +5918,7 @@ const actions = {
     await must(sb.from('ad_spend').delete().eq('month', el.dataset.month).eq('channel', el.dataset.channel));
     toast('削除しました'); render();
   },
-  'survey-later': () => go('home'),
+  'survey-later': () => { local.set('atg-survey-hide', '1'); go('home'); },
   // hacomono で手続きを済ませた → 申込みとして記録（スタッフの確認待ちに出る）
   'plan-app-done': async (el) => {
     const plan = el.dataset.plan;
@@ -6811,7 +6828,10 @@ const forms = {
     const cat = f.querySelector('input[name="category"]:checked')?.value;
     if (!cat) throw new Error('ご用件を選んでください');
     const body = f.body.value.trim(); if (!body) throw new Error('内容を入力してください');
-    await must(sb.from('concierge_messages').insert({ member_id: state.profile.id, category: cat, body }));
+    // 「回数の追加」は、データベースの設定（20261201000000_concierge_credits.sql）の前なら「その他」として送る
+    const sent = await sb.from('concierge_messages').insert({ member_id: state.profile.id, category: cat, body });
+    if (sent.error && cat === 'credits') await must(sb.from('concierge_messages').insert({ member_id: state.profile.id, category: 'other', body: `【回数の追加】${body}`.slice(0, 1000) }));
+    else if (sent.error) throw sent.error;
     toast('送りました。お返事までお待ちください'); render();
   },
   'cc-reply': async (f) => {

@@ -3,7 +3,7 @@
   --ink:#0f1712;--ink-2:#17221b;--ink-3:#1f2d24;
   --gold:#c8a96a;--gold-2:#e2cc9a;--gold-line:rgba(200,169,106,.35);
   --paper:#f7f4ee;--paper-2:#efe9de;--line:#e6dfd2;
-  --text:#1b231e;--muted:#6b726c;--on-dark:#ece6da;--on-dark-muted:#a8ab9f;
+  --text:#1b231e;--muted:#555c56;--on-dark:#ece6da;--on-dark-muted:#bcbfb3;
   --serif:"Noto Serif JP",serif;--latin:"Cormorant Garamond","Noto Serif JP",serif;
 }
 *{box-sizing:border-box}
@@ -2451,3 +2451,13 @@ details.signup-intro > summary small{flex:none;font-size:12px;font-weight:700;co
 details.signup-intro > summary small::after{content:" ▾"}
 details.signup-intro[open] > summary small::after{content:" ▴"}
 details.signup-intro[open] > summary{margin-bottom:6px}
+
+/* プラン画面：申し込みの確認中は、プランの説明と一覧をたたむ */
+.plans-fold{margin:0 0 14px}
+.plans-fold > summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-size:14px;font-weight:700}
+.plans-fold > summary::-webkit-details-marker{display:none}
+.plans-fold > summary::after{content:"▾";color:var(--gold)}
+.plans-fold[open] > summary{margin-bottom:12px}
+.plans-fold[open] > summary::after{content:"▴"}
+.wiz-use{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--paper-2);font-size:13.5px;font-weight:700;text-align:center}
+.cr-note{display:block;font-size:11px;line-height:1.4;color:var(--muted);margin-top:2px}
