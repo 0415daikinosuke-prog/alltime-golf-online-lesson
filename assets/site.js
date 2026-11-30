@@ -5,6 +5,7 @@ const CONTACT = {
   telDisplay: '052-700-4909',
   hours: '受付時間 11:00〜20:00',
   lineUrl: 'https://lin.ee/ssvLEAZ',
+  email: 'alltimegolf@office-horikawa.com',
 };
 
 if (CONTACT.lineUrl) {
@@ -13,6 +14,10 @@ if (CONTACT.lineUrl) {
 if (CONTACT.tel) {
   document.querySelectorAll('[data-tel]').forEach((a) => { a.href = 'tel:' + CONTACT.tel; });
   document.querySelectorAll('[data-tel-text]').forEach((a) => { a.textContent = CONTACT.telDisplay || CONTACT.tel; });
+}
+if (CONTACT.email) {
+  document.querySelectorAll('[data-mail]').forEach((a) => { a.href = 'mailto:' + CONTACT.email; });
+  document.querySelectorAll('[data-mail-text]').forEach((a) => { a.textContent = CONTACT.email; });
 }
 if (CONTACT.hours) document.querySelectorAll('[data-hours]').forEach((p) => { p.textContent = CONTACT.hours; });
 
