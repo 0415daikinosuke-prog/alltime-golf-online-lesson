@@ -664,3 +664,10 @@ main>section::before{content:"";position:absolute;top:22px;right:max(8px,calc((1
 .contact-card .mail{display:block;color:var(--gold-2);font-weight:700;font-size:15px;letter-spacing:.02em;word-break:break-all;text-decoration:none;line-height:1.6}
 .contact-card .mail:hover{text-decoration:underline}
 @media (min-width:721px){.contact-grid:has(>.contact-card:nth-child(4)){grid-template-columns:repeat(2,1fr);max-width:820px}}
+
+/* レッスンの進め方（添削の実例に統合）：4ステップを1行で */
+.flow-mini{list-style:none;padding:0;margin:22px auto 0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 6px;max-width:720px}
+.flow-mini li{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;padding:6px 14px 6px 6px;border:1px solid var(--gold-line);border-radius:999px;background:rgba(200,169,106,.08)}
+.flow-mini li span{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--gold);color:var(--ink)}
+@media (max-width:560px){.flow-mini{display:grid;grid-template-columns:1fr 1fr;max-width:340px}.flow-mini li{font-size:13px}}
+.coach-lead small{display:block;margin-top:10px;font-size:12px;opacity:.7}
