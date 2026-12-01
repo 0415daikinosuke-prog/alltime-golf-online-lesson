@@ -691,3 +691,6 @@ main>section::before{content:"";position:absolute;top:22px;right:max(8px,calc((1
   .sticky-cta .btn{font-size:13.5px;padding:0 8px;letter-spacing:.04em}
   .sticky-cta [data-tel]{flex:0 0 68px}
 }
+
+/* hidden を付けた欄は、ほかの指定に関係なく表示しない */
+[hidden]{display:none!important}
