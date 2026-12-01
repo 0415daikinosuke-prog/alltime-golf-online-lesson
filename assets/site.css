@@ -671,3 +671,23 @@ main>section::before{content:"";position:absolute;top:22px;right:max(8px,calc((1
 .flow-mini li span{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--gold);color:var(--ink)}
 @media (max-width:560px){.flow-mini{display:grid;grid-template-columns:1fr 1fr;max-width:340px}.flow-mini li{font-size:13px}}
 .coach-lead small{display:block;margin-top:10px;font-size:12px;opacity:.7}
+
+/* --- 見直し（2回目） --- */
+/* 文字の最後の行が1〜2文字だけにならないように（対応ブラウザのみ） */
+.h2,.lead,.feature p,.sample-step p,.contact-card p,.af-list li{text-wrap:pretty}
+/* 「オンラインの特徴」のカード説明は、見出しと同じく中央そろえ */
+.concept .feature p{text-align:center}
+@media (max-width:560px){.concept .feature p{text-align:center;font-size:12.5px}}
+/* 同じ背景色の欄が3つ続かないように：添削の実例は白、カードは生成り */
+.sample{background:#fff}
+.sample .sample-step{background:var(--paper);border-color:var(--paper-2)}
+/* 最初の画面の4つの特長：パソコンで1つだけ次の行に落ちないよう2×2に */
+@media (min-width:721px){.hero-points{display:grid;grid-template-columns:repeat(2,max-content);max-width:none}}
+/* スマホ：浮いている「申し込む」をやめ、下のバーに3つ並べる（本文や写真に重ならない） */
+@media (max-width:720px){
+  .apply-bubble{display:none!important}
+  .sticky-cta{gap:8px}
+  .sticky-cta [data-apply]{display:inline-flex}
+  .sticky-cta .btn{font-size:13.5px;padding:0 8px;letter-spacing:.04em}
+  .sticky-cta [data-tel]{flex:0 0 68px}
+}
