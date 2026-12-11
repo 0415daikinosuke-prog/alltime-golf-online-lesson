@@ -116,19 +116,29 @@ if ('IntersectionObserver' in window) {
   const bar = document.querySelector('.hv-track span');
   const time = document.querySelector('.hv-time');
   const fmt = (t) => '0:' + String(Math.floor(t)).padStart(2, '0');
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    v.removeAttribute('autoplay'); v.pause();
+  // 動きを減らす設定・データ節約モードの人には、動画を読み込まずに止めた画像を見せる
+  const saveData = navigator.connection && navigator.connection.saveData;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || saveData) {
+    v.pause();
     v.closest('.hv-card')?.querySelector('.hv-play')?.classList.add('paused');
     return;
   }
   v.muted = true;
-  v.play().catch(() => {});
+  // 再生バーの更新は、動画が動いている間だけ（止まっているときは何もしない）
+  let raf = 0;
   const tick = () => {
     if (v.duration) {
       bar.style.width = (v.currentTime / v.duration * 100).toFixed(1) + '%';
       time.textContent = fmt(v.currentTime) + ' / ' + fmt(v.duration);
     }
-    requestAnimationFrame(tick);
+    raf = v.paused ? 0 : requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  v.addEventListener('play', () => { if (!raf) raf = requestAnimationFrame(tick); });
+  // 画面から外れたら止め、戻ってきたら再生（スマホの電池と動作の重さを抑える）
+  if ('IntersectionObserver' in window) {
+    const vio = new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); });
+    vio.observe(v);
+  } else {
+    v.play().catch(() => {});
+  }
 })();

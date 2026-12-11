@@ -5,7 +5,7 @@
   --gold-deep:#8a6a2c; /* 明るい背景の上の金色の文字（読みやすい濃さ） */
   --on-dark:#ece6da; --on-dark-muted:#c9cbbf;
   --radius:14px; --wrap:1080px;
-  --serif:"Noto Serif JP",serif; --latin:"Cormorant Garamond","Noto Serif JP",serif; --sans:"Noto Sans JP",-apple-system,BlinkMacSystemFont,sans-serif;
+  --serif:"Noto Serif JP",serif; --latin:"Cormorant Garamond","Noto Serif JP",serif; --sans:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
