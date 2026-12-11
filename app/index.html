@@ -3,37 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex">
-<title>会員ログイン | All Time Golf</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Noto+Sans+JP:wght@400;700&family=Noto+Serif+JP:wght@600&display=swap" rel="stylesheet">
-<link rel="icon" type="image/png" href="../assets/logo-mark.png">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-<meta name="theme-color" content="#0f1712">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="All Time Golf">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
-<script>
-// ホーム画面のアイコンから開いたときは、まず撮影画面（SwingFrame）のトップを開く。
-// 端末によってはアイコン追加時の URL（マイページ）を覚えているため、ここで切り替える。
-(function () {
-  try {
-    var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-    var first = !sessionStorage.getItem('atg-session');
-    sessionStorage.setItem('atg-session', '1');
-    var h = location.hash;
-    if (standalone && first && !location.search && (h === '' || h === '#' || h === '#/' || h === '#/home')) location.replace('./swing/');
-  } catch (e) { /* 何もしない */ }
-})();
-</script>
-<link rel="stylesheet" href="style.css">
+<meta name="robots" content="noindex,nofollow">
+<title>プレビュー版のお知らせ｜All Time Golf</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f1712;color:#ece6da;font-family:"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;padding:24px;box-sizing:border-box}
+main{max-width:460px;text-align:center;line-height:1.9}
+h1{font-size:20px;color:#e2cc9a;margin:0 0 12px}
+a{display:inline-block;margin-top:20px;padding:12px 28px;border-radius:999px;background:#e2cc9a;color:#1a1407;font-weight:700;text-decoration:none}
+</style>
 </head>
 <body>
-<div class="app" id="app"><div class="loading">読み込み中…</div></div>
-<div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app.js"></script>
+<main>
+<h1>このページはプレビュー版です</h1>
+<p>確認用のページのため、会員登録・お申し込み・ログインはできません。</p>
+<a href="../index.html">トップページに戻る</a>
+</main>
 </body>
 </html>
