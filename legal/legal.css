@@ -2,7 +2,7 @@
    店舗ホームページ（alltime-golf.com）の規約ページの雰囲気に合わせる：
    黒い背景・芝とボールの写真の帯にページ名・白い文字・細い白線の表 */
 :root{--bg:#000;--text:#f2f2f2;--muted:#a9a9a9;--line:rgba(255,255,255,.85);--soft:rgba(255,255,255,.16);--lime:#cfdc3a;
-  --sans:"Noto Sans JP",-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif}
+  --sans:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif}
 *{box-sizing:border-box}
 html{background:var(--bg)}
 body{margin:0;font-family:var(--sans);color:var(--text);background:var(--bg);line-height:2;letter-spacing:.04em;-webkit-font-smoothing:antialiased}
